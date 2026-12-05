@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Adjust stock · {{ batch.batch_number }}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Adjust batch stock</h1>
+    <p class="muted">{{ batch.medicine_name }} · Batch {{ batch.batch_number }} · {{ batch.facility_name }}</p>
+  </div>
+</header>
+
+<section class="panel narrow">
+  <p class="muted">
+    Current remaining: <strong>{{ batch.quantity_remaining }}</strong> {{ batch.unit }}s
+    (maximum allowed: {{ batch.quantity_received }} received).
+  </p>
+
+  <form method="post" action="{{ url_for('inventory.adjust_batch', batch_id=batch.id) }}"
+        data-confirm="Confirm this stock adjustment? Every adjustment is recorded in the audit log."
+        novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label for="adjustment_type">Adjustment type</label>
+    <select id="adjustment_type" name="adjustment_type" required>
+      <option value="decrease" {% if form.get('adjustment_type', 'decrease') == 'decrease' %}selected{% endif %}>
+        Decrease stock (damage, expiry write-off, recount loss)
+      </option>
+      <option value="increase" {% if form.get('adjustment_type') == 'increase' %}selected{% endif %}>
+        Increase stock (recount surplus, returned unopened)
+      </option>
+    </select>
+    {{ field_error(errors, 'adjustment_type') }}
+
+    <label for="quantity">Quantity ({{ batch.unit }}s)</label>
+    <input id="quantity" name="quantity" type="number" min="1" max="1000000" step="1"
+           value="{{ form.get('quantity', '') }}" required>
+    {{ field_error(errors, 'quantity') }}
+    {{ field_error(errors, 'quantity_change') }}
+
+    <label for="notes">Reason / notes <span class="muted small">(required)</span></label>
+    <input id="notes" name="notes" type="text" maxlength="500"
+           placeholder="e.g. Physical recount discrepancy or damaged packaging"
+           value="{{ form.get('notes', '') }}" required>
+    {{ field_error(errors, 'notes') }}
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Record adjustment</button>
+      <a class="btn btn-light" href="{{ url_for('inventory.batch_detail', batch_id=batch.id) }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

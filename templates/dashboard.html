@@ -68,7 +68,7 @@
           <td>{{ d.medicine_name }}</td>
           <td class="num">{{ d.quantity }} {{ d.unit }}s</td>
           <td>{{ d.supplier_name }}</td>
-          <td>{{ delivery_badge(d.status) }}</td>
+          <td><a href="{{ url_for('deliveries.detail', delivery_id=d.id) }}">{{ delivery_badge(d.status) }}</a></td>
         </tr>
       {% endfor %}
       </tbody>

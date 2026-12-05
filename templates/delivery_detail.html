@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error, delivery_badge %}
+{% block title %}Delivery #{{ delivery.id }}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Delivery #{{ delivery.id }}</h1>
+    <p class="muted">{{ delivery.medicine_name }} · {{ delivery.facility_name }} · {{ delivery_badge(delivery.status) }}</p>
+  </div>
+  <a class="btn btn-light" href="{{ url_for('deliveries.index') }}">Back to deliveries</a>
+</header>
+
+<section class="panel">
+  <h2>Shipment details</h2>
+  <dl class="detail-grid">
+    <div><dt>Facility</dt><dd>{{ delivery.facility_name }} ({{ delivery.facility_code }})</dd></div>
+    <div><dt>Medicine</dt><dd>{{ delivery.medicine_name }} ({{ delivery.medicine_code }})</dd></div>
+    <div><dt>Supplier</dt><dd>{{ delivery.supplier_name }}</dd></div>
+    <div><dt>Expected quantity</dt><dd>{{ delivery.quantity }} {{ delivery.unit }}s</dd></div>
+    <div><dt>Expected date</dt><dd>{{ delivery.expected_date }}</dd></div>
+    <div><dt>Status</dt><dd>{{ delivery_badge(delivery.status) }}</dd></div>
+    <div><dt>Delivered date</dt><dd>{{ delivery.delivered_date or '—' }}</dd></div>
+    <div><dt>Actual received quantity</dt>
+      <dd>{% if delivery.received_quantity is not none %}{{ delivery.received_quantity }} {{ delivery.unit }}s{% else %}—{% endif %}</dd>
+    </div>
+    <div><dt>Associated batch</dt>
+      <dd>{% if delivery.batch_id %}
+        <a href="{{ url_for('inventory.batch_detail', batch_id=delivery.batch_id) }}">{{ delivery.batch_number }}</a>
+        (exp. {{ delivery.batch_expiry_date }})
+      {% else %}Not yet assigned{% endif %}</dd>
+    </div>
+    <div><dt>Received by</dt><dd>{{ delivery.received_by_name or '—' }}</dd></div>
+    <div><dt>Notes</dt><dd>{{ delivery.notes or '—' }}</dd></div>
+  </dl>
+</section>
+
+{% if can_manage and is_incoming %}
+<div class="split-layout">
+  <section class="panel">
+    <h2>Record delivery as received</h2>
+    <p class="muted small">Creates or updates an inventory batch and logs an audit transaction.</p>
+    <form method="post" action="{{ url_for('deliveries.receive', delivery_id=delivery.id) }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {{ field_error(receive_errors, 'general') }}
+
+      <label for="received_quantity">Actual quantity received ({{ delivery.unit }}s)</label>
+      <input id="received_quantity" name="received_quantity" type="number" min="1" max="1000000" step="1"
+             value="{{ receive_form.get('received_quantity', delivery.quantity) }}" required>
+      {{ field_error(receive_errors, 'received_quantity') }}
+
+      <label for="delivered_date">Date received</label>
+      <input id="delivered_date" name="delivered_date" type="date" max="{{ today }}"
+             value="{{ receive_form.get('delivered_date', today) }}" required>
+      {{ field_error(receive_errors, 'delivered_date') }}
+
+      <label for="batch_mode">Batch assignment</label>
+      <select id="batch_mode" name="batch_mode" data-batch-mode-toggle>
+        <option value="new" {% if receive_form.get('batch_mode', 'new') == 'new' %}selected{% endif %}>
+          Create a new batch
+        </option>
+        {% if existing_batches %}
+        <option value="existing" {% if receive_form.get('batch_mode') == 'existing' %}selected{% endif %}>
+          Add to an existing batch
+        </option>
+        {% endif %}
+      </select>
+      {{ field_error(receive_errors, 'batch_mode') }}
+
+      <div id="batch-mode-new">
+        <label for="batch_number">New batch number</label>
+        <input id="batch_number" name="batch_number" type="text" maxlength="40"
+               placeholder="e.g. LOT-DEL-{{ delivery.id }}"
+               value="{{ receive_form.get('batch_number', '') }}">
+        {{ field_error(receive_errors, 'batch_number') }}
+
+        <label for="expiry_date">Expiry date</label>
+        <input id="expiry_date" name="expiry_date" type="date" min="{{ today }}"
+               value="{{ receive_form.get('expiry_date', '') }}">
+        {{ field_error(receive_errors, 'expiry_date') }}
+      </div>
+
+      {% if existing_batches %}
+      <div id="batch-mode-existing">
+        <label for="existing_batch_id">Existing batch</label>
+        <select id="existing_batch_id" name="existing_batch_id">
+          <option value="">Select an existing batch…</option>
+          {% for b in existing_batches %}
+          <option value="{{ b.id }}" {% if receive_form.get('existing_batch_id') == b.id|string %}selected{% endif %}>
+            {{ b.batch_number }} (exp. {{ b.expiry_date }}, {{ b.quantity_remaining }} remaining)
+          </option>
+          {% endfor %}
+        </select>
+        {{ field_error(receive_errors, 'existing_batch_id') }}
+      </div>
+      {% endif %}
+
+      <label for="receive_notes">Receipt notes <span class="muted small">(optional)</span></label>
+      <input id="receive_notes" name="notes" type="text" maxlength="500"
+             value="{{ receive_form.get('notes', '') }}">
+      {{ field_error(receive_errors, 'notes') }}
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Confirm receipt &amp; add stock</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Update delivery status</h2>
+    <p class="muted small">Track delays or cancel an unreceived shipment.</p>
+    <form method="post" action="{{ url_for('deliveries.update_status', delivery_id=delivery.id) }}"
+          data-cancel-confirm-select="status-select" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <label for="status-select">Status</label>
+      <select id="status-select" name="status" required>
+        {% for code in ('scheduled', 'in_transit', 'delayed', 'cancelled') %}
+        <option value="{{ code }}" {% if delivery.status == code %}selected{% endif %}>{{ status_labels[code] }}</option>
+        {% endfor %}
+      </select>
+      {{ field_error(status_errors, 'status') }}
+
+      <label for="status_notes">Status note <span class="muted small">(optional)</span></label>
+      <input id="status_notes" name="notes" type="text" maxlength="500"
+             placeholder="e.g. Delayed due to transport weather">
+      {{ field_error(status_errors, 'notes') }}
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-light">Update status</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

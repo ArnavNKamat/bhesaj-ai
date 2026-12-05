@@ -7,12 +7,29 @@
 {% macro stock_badge(level) %}
   {% if level == 'critical' %}<span class="badge badge-critical">Critical</span>
   {% elif level == 'low' %}<span class="badge badge-low">Low stock</span>
-  {% else %}<span class="badge badge-ok">OK</span>{% endif %}
+  {% else %}<span class="badge badge-ok">Sufficient</span>{% endif %}
+{% endmacro %}
+
+{# Batch expiry badge for 'ok' / 'expiring' / 'expired' #}
+{% macro expiry_badge(status) %}
+  {% if status == 'expired' %}<span class="badge badge-critical">Expired</span>
+  {% elif status == 'expiring' %}<span class="badge badge-low">Expiring soon</span>
+  {% else %}<span class="badge badge-ok">Valid</span>{% endif %}
 {% endmacro %}
 
 {# Delivery status badge #}
 {% macro delivery_badge(status) %}
   {% if status == 'delayed' %}<span class="badge badge-critical">Delayed</span>
   {% elif status == 'in_transit' %}<span class="badge badge-info">In transit</span>
+  {% elif status == 'scheduled' %}<span class="badge badge-neutral">Pending</span>
+  {% elif status == 'delivered' %}<span class="badge badge-ok">Received</span>
+  {% elif status == 'cancelled' %}<span class="badge badge-neutral">Cancelled</span>
   {% else %}<span class="badge badge-neutral">{{ status|replace('_', ' ')|capitalize }}</span>{% endif %}
+{% endmacro %}
+
+{# Signed quantity change indicator #}
+{% macro delta_badge(change) %}
+  {% if change > 0 %}<span class="delta-pos">+{{ change }}</span>
+  {% elif change < 0 %}<span class="delta-neg">{{ change }}</span>
+  {% else %}<span class="muted">0</span>{% endif %}
 {% endmacro %}

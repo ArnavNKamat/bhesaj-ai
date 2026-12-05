@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_macros.html" import delta_badge %}
+{% block title %}Inventory activity log{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Inventory activity log</h1>
+    <p class="muted">Append-only audit trail of all batch creations, receipts, consumption, and adjustments.</p>
+  </div>
+  <a class="btn btn-light" href="{{ url_for('inventory.index') }}">Back to inventory</a>
+</header>
+
+<form method="get" action="{{ url_for('inventory.history') }}" class="panel filter-panel">
+  <div class="filter-grid">
+    <div>
+      <label for="history-search">Search</label>
+      <input id="history-search" name="q" type="search"
+             placeholder="Medicine, batch or notes"
+             value="{{ filters.q }}"
+             data-filter-input data-filter-tables="history-table">
+    </div>
+    {% if facilities %}
+    <div>
+      <label for="facility_id">Facility</label>
+      <select id="facility_id" name="facility_id">
+        <option value="">All facilities</option>
+        {% for f in facilities %}
+        <option value="{{ f.id }}" {% if f.id == selected_facility_id %}selected{% endif %}>{{ f.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <div>
+      <label for="medicine_id">Medicine</label>
+      <select id="medicine_id" name="medicine_id">
+        <option value="">All medicines</option>
+        {% for m in medicines %}
+        <option value="{{ m.id }}" {% if m.id == filters.medicine_id %}selected{% endif %}>{{ m.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="type">Transaction type</label>
+      <select id="type" name="type">
+        <option value="">All types</option>
+        {% for key, label in transaction_labels.items() %}
+        <option value="{{ key }}" {% if filters.type == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">Apply filters</button>
+    <a class="btn btn-light" href="{{ url_for('inventory.history') }}">Clear</a>
+  </div>
+</form>
+
+<section class="panel">
+  <h2>Transactions ({{ transactions|length }})</h2>
+  <div class="table-wrap">
+    <table id="history-table">
+      <thead>
+        <tr>
+          <th>Timestamp (UTC)</th>
+          <th>Type</th>
+          <th>Facility</th>
+          <th>Medicine</th>
+          <th>Batch</th>
+          <th class="num">Previous</th>
+          <th class="num">Change</th>
+          <th class="num">New qty</th>
+          <th>User</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for tx in transactions %}
+        <tr>
+          <td class="small muted">{{ tx.created_at }}</td>
+          <td><span class="badge badge-neutral">{{ transaction_labels[tx.transaction_type] }}</span></td>
+          <td>{{ tx.facility_name }}</td>
+          <td>{{ tx.medicine_name }}</td>
+          <td><a href="{{ url_for('inventory.batch_detail', batch_id=tx.batch_id) }}">{{ tx.batch_number }}</a></td>
+          <td class="num">{{ tx.previous_quantity }}</td>
+          <td class="num">{{ delta_badge(tx.quantity_change) }}</td>
+          <td class="num">{{ tx.new_quantity }}</td>
+          <td>{{ tx.actor_name }}</td>
+          <td>{{ tx.notes or '—' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="10" class="empty">No matching transactions recorded.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

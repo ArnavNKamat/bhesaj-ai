@@ -102,6 +102,10 @@ CREATE TABLE IF NOT EXISTS deliveries (
     status         TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN
                      ('scheduled', 'in_transit', 'delayed', 'delivered', 'cancelled')),
     created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    -- Added in Phase 2 (existing databases get these via database/db.py upgrade_schema):
+    received_quantity INTEGER CHECK (received_quantity IS NULL OR received_quantity > 0),
+    received_by       INTEGER REFERENCES users(id) ON DELETE RESTRICT,
+    notes             TEXT CHECK (notes IS NULL OR length(notes) <= 500),
     CHECK ((status = 'delivered') = (delivered_date IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS idx_deliveries_status_date ON deliveries(status, expected_date);
@@ -161,3 +165,42 @@ CREATE TABLE IF NOT EXISTS alerts (
 );
 CREATE INDEX IF NOT EXISTS idx_alerts_open ON alerts(is_resolved, severity);
 CREATE INDEX IF NOT EXISTS idx_alerts_facility ON alerts(facility_id);
+
+-- 10. Inventory transactions (audit trail; added in Phase 2) ------------------
+-- One row for every change to a batch's quantity (or its details). Rows are
+-- append-only: the triggers below refuse UPDATE and DELETE, so history cannot be
+-- rewritten. user_id is NULL only for history derived from synthetic sample data.
+CREATE TABLE IF NOT EXISTS inventory_transactions (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    facility_id       INTEGER NOT NULL REFERENCES facilities(id) ON DELETE RESTRICT,
+    medicine_id       INTEGER NOT NULL REFERENCES medicines(id) ON DELETE RESTRICT,
+    batch_id          INTEGER NOT NULL REFERENCES inventory_batches(id) ON DELETE RESTRICT,
+    user_id           INTEGER REFERENCES users(id) ON DELETE RESTRICT,
+    transaction_type  TEXT NOT NULL CHECK (transaction_type IN
+                        ('batch_created', 'delivery_receipt', 'consumption',
+                         'adjustment', 'batch_updated')),
+    quantity_change   INTEGER NOT NULL,
+    previous_quantity INTEGER NOT NULL CHECK (previous_quantity >= 0),
+    new_quantity      INTEGER NOT NULL CHECK (new_quantity >= 0),
+    consumption_id    INTEGER REFERENCES consumption(id) ON DELETE RESTRICT,
+    delivery_id       INTEGER REFERENCES deliveries(id) ON DELETE RESTRICT,
+    notes             TEXT CHECK (notes IS NULL OR length(notes) <= 500),
+    created_at        TEXT NOT NULL DEFAULT (datetime('now')),
+    CHECK (new_quantity = previous_quantity + quantity_change)
+);
+CREATE INDEX IF NOT EXISTS idx_transactions_batch ON inventory_transactions(batch_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_facility_time
+    ON inventory_transactions(facility_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_transactions_type ON inventory_transactions(transaction_type);
+
+CREATE TRIGGER IF NOT EXISTS trg_inventory_transactions_no_update
+BEFORE UPDATE ON inventory_transactions
+BEGIN
+    SELECT RAISE(ABORT, 'inventory_transactions is append-only');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_inventory_transactions_no_delete
+BEFORE DELETE ON inventory_transactions
+BEGIN
+    SELECT RAISE(ABORT, 'inventory_transactions is append-only');
+END;

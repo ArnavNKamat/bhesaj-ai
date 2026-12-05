@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Record consumption{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Record medicine consumption</h1>
+    <p class="muted">
+      Stock is automatically deducted using <strong>FEFO</strong> (earliest valid expiry date first).
+      Expired and empty batches are never used.
+    </p>
+  </div>
+</header>
+
+<div class="split-layout">
+  <section class="panel">
+    <h2>Consumption entry</h2>
+    <form method="post" action="{{ url_for('inventory.consume') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      {% if facilities %}
+      <label for="facility_id">Facility</label>
+      <select id="facility_id" name="facility_id" required>
+        <option value="">Select a facility…</option>
+        {% for f in facilities %}
+        <option value="{{ f.id }}" {% if form.get('facility_id') == f.id|string %}selected{% endif %}>
+          {{ f.name }}</option>
+        {% endfor %}
+      </select>
+      {{ field_error(errors, 'facility_id') }}
+      {% else %}
+      <p class="muted small">Facility: <strong>{{ g.user['facility_name'] }}</strong></p>
+      {% endif %}
+
+      <label for="medicine_id">Medicine</label>
+      <select id="medicine_id" name="medicine_id" required>
+        <option value="">Select a medicine…</option>
+        {% for m in medicines %}
+        <option value="{{ m.id }}" {% if form.get('medicine_id') == m.id|string %}selected{% endif %}>
+          {{ m.name }} ({{ m.unit }})</option>
+        {% endfor %}
+      </select>
+      {{ field_error(errors, 'medicine_id') }}
+
+      <label for="quantity">Quantity consumed (units)</label>
+      <input id="quantity" name="quantity" type="number" min="1" max="1000000" step="1"
+             value="{{ form.get('quantity', '') }}" required>
+      {{ field_error(errors, 'quantity') }}
+
+      <label for="consumption_date">Consumption date</label>
+      <input id="consumption_date" name="consumption_date" type="date" max="{{ today }}"
+             value="{{ form.get('consumption_date', today) }}" required>
+      {{ field_error(errors, 'consumption_date') }}
+
+      <label for="notes">Notes <span class="muted small">(optional, never enter patient names)</span></label>
+      <input id="notes" name="notes" type="text" maxlength="500"
+             placeholder="e.g. Daily outpatient dispensary aggregate"
+             value="{{ form.get('notes', '') }}">
+      {{ field_error(errors, 'notes') }}
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Record consumption</button>
+        <a class="btn btn-light" href="{{ url_for('inventory.index') }}">Cancel</a>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Current usable stock</h2>
+    <p class="muted small">Non-expired units available for FEFO consumption as of {{ today }}.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Facility</th><th>Medicine</th><th class="num">Usable units</th><th>Earliest expiry</th></tr>
+        </thead>
+        <tbody>
+        {% for row in stock_rows %}
+          <tr>
+            <td>{{ row.facility_name }}</td>
+            <td>{{ row.medicine_name }}</td>
+            <td class="num">{{ row.units }} {{ row.unit }}s</td>
+            <td>{{ row.next_expiry or '—' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="empty">No usable stock available.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Schedule delivery{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Schedule incoming delivery</h1>
+    <p class="muted">Scheduled deliveries are tracked separately and do not add to usable stock until received.</p>
+  </div>
+</header>
+
+<section class="panel narrow">
+  <form method="post" action="{{ url_for('deliveries.new_delivery') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    {% if facilities %}
+    <label for="facility_id">Facility</label>
+    <select id="facility_id" name="facility_id" required>
+      <option value="">Select a facility…</option>
+      {% for f in facilities %}
+      <option value="{{ f.id }}" {% if form.get('facility_id') == f.id|string %}selected{% endif %}>{{ f.name }}</option>
+      {% endfor %}
+    </select>
+    {{ field_error(errors, 'facility_id') }}
+    {% else %}
+    <p class="muted small">Facility: <strong>{{ g.user['facility_name'] }}</strong></p>
+    {% endif %}
+
+    <label for="medicine_id">Medicine</label>
+    <select id="medicine_id" name="medicine_id" required>
+      <option value="">Select a medicine…</option>
+      {% for m in medicines %}
+      <option value="{{ m.id }}" {% if form.get('medicine_id') == m.id|string %}selected{% endif %}>{{ m.name }} ({{ m.unit }})</option>
+      {% endfor %}
+    </select>
+    {{ field_error(errors, 'medicine_id') }}
+
+    <label for="supplier_name">Supplier</label>
+    <input id="supplier_name" name="supplier_name" type="text" maxlength="120"
+           value="{{ form.get('supplier_name', '') }}" required>
+    {{ field_error(errors, 'supplier_name') }}
+
+    <label for="quantity">Expected quantity (units)</label>
+    <input id="quantity" name="quantity" type="number" min="1" max="1000000" step="1"
+           value="{{ form.get('quantity', '') }}" required>
+    {{ field_error(errors, 'quantity') }}
+
+    <label for="expected_date">Expected arrival date</label>
+    <input id="expected_date" name="expected_date" type="date"
+           value="{{ form.get('expected_date', '') }}" required>
+    {{ field_error(errors, 'expected_date') }}
+
+    <label for="status">Initial status</label>
+    <select id="status" name="status" required>
+      <option value="scheduled" {% if form.get('status', 'scheduled') == 'scheduled' %}selected{% endif %}>Pending (Scheduled)</option>
+      <option value="in_transit" {% if form.get('status') == 'in_transit' %}selected{% endif %}>In transit</option>
+      <option value="delayed" {% if form.get('status') == 'delayed' %}selected{% endif %}>Delayed</option>
+    </select>
+    {{ field_error(errors, 'status') }}
+
+    <label for="notes">Notes <span class="muted small">(optional)</span></label>
+    <input id="notes" name="notes" type="text" maxlength="500" value="{{ form.get('notes', '') }}">
+    {{ field_error(errors, 'notes') }}
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Schedule delivery</button>
+      <a class="btn btn-light" href="{{ url_for('deliveries.index') }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

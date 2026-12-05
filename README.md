@@ -4,8 +4,9 @@ BHESAJ AI is an AI-powered **Medicine Supply Intelligence Platform** that helps 
 facilities monitor medicine inventory, spot shortages and surplus, reduce expiry wastage, and
 share stock across facilities.
 
-> **Project status: Phase 1 — Foundation.**
-> This phase delivers the database, login/roles, synthetic data and a basic dashboard.
+> **Project status: Phase 2 — Complete Inventory Management.**
+> Builds on Phase 1 with batch management, FEFO consumption, incoming delivery receipt,
+> multi-criteria search/filtering, and an append-only inventory audit log.
 > The AI assistant, stock-out predictions and redistribution algorithms are **not** built yet.
 
 All data in this repository is **synthetic**. No real facilities, patients or healthcare data
@@ -71,17 +72,30 @@ Default password: `BhesajDemo@2026`. To use a different one, set `BHESAJ_DEMO_PA
 `.env` before running `python -m database.seed --reset`. These are demonstration accounts only —
 create your own users and never reuse this password anywhere real.
 
-## What works in Phase 1
+## What works in Phase 2
 
 - **Login / logout** with Werkzeug-hashed passwords and signed session cookies.
 - **Server-side roles** (checked on every request, not just hidden in the menu):
-  - *Administrator* — creates users, facilities and medicines.
-  - *Facility Manager* — views and adds inventory batches for **their own facility only**.
-  - *Supply Coordinator* — views network-wide inventory. (Supply proposals arrive in a later
-    phase; the `transfers` and `procurement` tables are already in the schema.)
-- **Dashboard** — total facilities, medicines, usable inventory units, low-stock indicators and
-  upcoming deliveries (scoped to the facility for managers).
-- **Inventory page** — stock per medicine plus every batch with its expiry date; searchable.
+  - *Administrator* — manages users, facilities and medicines; manages inventory, batches,
+    consumption and deliveries across all active facilities; views full activity history.
+  - *Facility Manager* — views and manages batches, FEFO consumption, deliveries and activity
+    history for **their own facility only**.
+  - *Supply Coordinator* — read-only network-wide visibility across inventory, batches,
+    deliveries and audit history.
+- **Inventory Management Dashboard** (`/inventory/`) — displays medicines available, usable
+  inventory units, low-stock medicines, batches nearing expiry (≤30 days), expired batches
+  (excluded from usable totals), recent activity, and filters by search query, category,
+  facility, expiry status, and stock status.
+- **Batch Management** — add batches, inspect batch details and history, edit batch metadata
+  (without silently overwriting quantities), and record audited stock adjustments (`0 <= remaining <= received`).
+- **FEFO Consumption Recording** (`/inventory/consume`) — deducts stock from eligible
+  non-expired batches ordered earliest expiry first, splits across batches when needed, and
+  rolls back atomically if total usable stock is insufficient.
+- **Incoming Deliveries** (`/inventory/deliveries/`) — schedule shipments, track status
+  (`scheduled`, `in_transit`, `delayed`, `delivered`, `cancelled`), receive actual quantities
+  into a new or existing batch inside a transaction, and block duplicate receipts.
+- **Append-only Audit Log** (`/inventory/history`) — records user, facility, medicine, batch,
+  transaction type, previous/new quantities, delta and notes in `inventory_transactions`.
 - **Health check** — `GET /health` returns `{"status": "ok"}` (HTTP 503 if the database is down).
 - Input validation on every form, CSRF protection on every POST, friendly error pages, and
   security headers (including a strict Content-Security-Policy — no inline scripts or styles).
@@ -97,21 +111,23 @@ bhesaj-ai/
 ├── .env.example            Template for your private .env (never committed)
 ├── .gitignore
 ├── database/
-│   ├── schema.sql          All 9 tables, constraints and indexes
-│   ├── db.py               Connection helper (foreign keys switched on)
-│   ├── init_db.py          Creates the tables
+│   ├── schema.sql          All 10 tables, constraints, triggers and indexes
+│   ├── db.py               Connection helper, transaction manager, schema upgrader
+│   ├── history.py          Audit-trail backfill for pre-existing / seeded stock
+│   ├── init_db.py          Creates/upgrades the tables safely
 │   └── seed.py             Loads synthetic demo data
 ├── models/                 SQL queries (parameterized), one file per area
-│   ├── user.py  facility.py  medicine.py  inventory.py  delivery.py
+│   ├── user.py  facility.py  medicine.py  inventory.py  delivery.py  transaction.py
 ├── routes/                 Flask blueprints
-│   ├── auth.py  dashboard.py  inventory.py  admin.py  health.py
+│   ├── auth.py  dashboard.py  inventory.py  deliveries.py  admin.py  health.py
 ├── services/               Logic shared by the routes
 │   ├── auth_service.py     Password hashing and login check
 │   ├── access_control.py   @login_required and @roles_required
 │   ├── security.py         CSRF token + safe-redirect check
 │   ├── validation.py       Form validation
 │   ├── dashboard_service.py
-│   └── inventory_service.py
+│   ├── inventory_service.py  Dashboard KPIs, FEFO consumption, batch edits/adjustments
+│   └── delivery_service.py   Transactional delivery receipt and status updates
 ├── templates/              Jinja2 HTML pages
 ├── static/css/style.css
 ├── static/js/app.js        Password show/hide and table search
@@ -146,7 +162,7 @@ facility (other roles must not); a transfer cannot go from a facility to itself.
 - The dev server listens on `127.0.0.1` only. For anything beyond a local demo, run behind a
   production server with HTTPS, set `SESSION_COOKIE_SECURE=1`, and add login rate limiting.
 
-## Not in Phase 1 (planned for later)
+## Not in Phase 2 (planned for later)
 
 AI assistant · stock-out prediction · redistribution recommendations · editing/deactivating
 users, facilities and medicines · supply proposal workflow.

@@ -8,6 +8,7 @@ Each validate_* function returns (clean_values, errors):
 import re
 from datetime import date
 
+from models.delivery import INCOMING_STATUSES, MUTABLE_STATUSES
 from models.user import ROLE_FACILITY_MANAGER, ROLE_LABELS
 
 FACILITY_TYPES = {
@@ -59,6 +60,23 @@ def _date(form, field, label, errors):
         except ValueError:
             pass  # e.g. 2026-02-31 matches the pattern but is not a real date
     errors[field] = f"{label} must be a valid date (YYYY-MM-DD)."
+    return None
+
+
+def _optional_text(form, field, label, errors, max_len=500):
+    """Read an optional trimmed text field and check max length."""
+    value = (form.get(field) or "").strip()
+    if len(value) > max_len:
+        errors[field] = f"{label} must be at most {max_len} characters."
+    return value or None
+
+
+def _select_id(form, field, label, valid_ids, errors):
+    """Read an integer foreign-key ID and ensure it belongs to valid_ids."""
+    raw = (form.get(field) or "").strip()
+    if raw.isdigit() and int(raw) in valid_ids:
+        return int(raw)
+    errors[field] = f"Choose a valid {label.lower()} from the list."
     return None
 
 
@@ -148,12 +166,7 @@ def validate_new_batch(form, valid_medicine_ids, today=None):
     today = today or date.today()
     errors = {}
 
-    medicine_id = None
-    raw_medicine = (form.get("medicine_id") or "").strip()
-    if raw_medicine.isdigit() and int(raw_medicine) in valid_medicine_ids:
-        medicine_id = int(raw_medicine)
-    else:
-        errors["medicine_id"] = "Choose a medicine from the list."
+    medicine_id = _select_id(form, "medicine_id", "Medicine", valid_medicine_ids, errors)
 
     batch_number = (form.get("batch_number") or "").strip()
     if not BATCH_PATTERN.match(batch_number):
@@ -165,5 +178,179 @@ def validate_new_batch(form, valid_medicine_ids, today=None):
     if expiry is not None and expiry <= today:
         errors["expiry_date"] = "Expiry date must be in the future."
 
+    notes = _optional_text(form, "notes", "Notes", errors)
+
     return {"medicine_id": medicine_id, "batch_number": batch_number, "quantity": quantity,
-            "expiry_date": expiry.isoformat() if expiry else None}, errors
+            "expiry_date": expiry.isoformat() if expiry else None, "notes": notes}, errors
+
+
+def validate_admin_new_batch(form, valid_medicine_ids, valid_facility_ids, today=None):
+    """Validate the administrator's "add inventory batch" form (includes facility)."""
+    clean, errors = validate_new_batch(form, valid_medicine_ids, today=today)
+    facility_id = _select_id(form, "facility_id", "Facility", valid_facility_ids, errors)
+    clean["facility_id"] = facility_id
+    return clean, errors
+
+
+def validate_edit_batch(form, today=None):
+    """Validate updating batch metadata (batch number, received date, expiry date)."""
+    today = today or date.today()
+    errors = {}
+
+    batch_number = (form.get("batch_number") or "").strip()
+    if not BATCH_PATTERN.match(batch_number):
+        errors["batch_number"] = "Batch number must be 2-40 characters: letters, digits, . _ -"
+
+    received = _date(form, "received_date", "Received date", errors)
+    if received is not None and received > today:
+        errors["received_date"] = "Received date cannot be in the future."
+
+    expiry = _date(form, "expiry_date", "Expiry date", errors)
+    if received is not None and expiry is not None and expiry <= received:
+        errors["expiry_date"] = "Expiry date must be after the received date."
+
+    notes = _optional_text(form, "notes", "Notes", errors)
+    return {
+        "batch_number": batch_number,
+        "received_date": received.isoformat() if received else None,
+        "expiry_date": expiry.isoformat() if expiry else None,
+        "notes": notes,
+    }, errors
+
+
+def validate_adjust_batch(form):
+    """Validate a stock adjustment (increase/decrease + mandatory reason)."""
+    errors = {}
+    adjustment_type = (form.get("adjustment_type") or "").strip()
+    if adjustment_type not in {"increase", "decrease"}:
+        errors["adjustment_type"] = "Choose whether to increase or decrease stock."
+
+    quantity = _integer(form, "quantity", "Adjustment quantity", errors, 1, MAX_QUANTITY)
+    notes = _text(form, "notes", "Reason / notes", errors, 3, 500)
+
+    quantity_change = None
+    if quantity is not None and adjustment_type in {"increase", "decrease"}:
+        quantity_change = quantity if adjustment_type == "increase" else -quantity
+
+    return {
+        "adjustment_type": adjustment_type,
+        "quantity": quantity,
+        "quantity_change": quantity_change,
+        "notes": notes,
+    }, errors
+
+
+def validate_consumption(form, valid_medicine_ids, valid_facility_ids,
+                         forced_facility_id=None, today=None):
+    """Validate recording daily medicine consumption (FEFO)."""
+    today = today or date.today()
+    errors = {}
+
+    if forced_facility_id is not None:
+        facility_id = forced_facility_id
+    else:
+        facility_id = _select_id(form, "facility_id", "Facility", valid_facility_ids, errors)
+
+    medicine_id = _select_id(form, "medicine_id", "Medicine", valid_medicine_ids, errors)
+    quantity = _integer(form, "quantity", "Quantity consumed", errors, 1, MAX_QUANTITY)
+
+    consumption_date = _date(form, "consumption_date", "Consumption date", errors)
+    if consumption_date is not None and consumption_date > today:
+        errors["consumption_date"] = "Consumption date cannot be in the future."
+
+    notes = _optional_text(form, "notes", "Notes", errors)
+
+    return {
+        "facility_id": facility_id,
+        "medicine_id": medicine_id,
+        "quantity": quantity,
+        "consumption_date": consumption_date.isoformat() if consumption_date else None,
+        "notes": notes,
+    }, errors
+
+
+def validate_receive_delivery(form, valid_batch_ids, today=None):
+    """Validate marking an incoming delivery as received."""
+    today = today or date.today()
+    errors = {}
+
+    received_quantity = _integer(form, "received_quantity", "Received quantity", errors,
+                                 1, MAX_QUANTITY)
+    delivered_date = _date(form, "delivered_date", "Delivered date", errors)
+    if delivered_date is not None and delivered_date > today:
+        errors["delivered_date"] = "Delivered date cannot be in the future."
+
+    batch_mode = (form.get("batch_mode") or "new").strip()
+    if batch_mode not in {"new", "existing"}:
+        errors["batch_mode"] = "Choose how to associate this delivery with a batch."
+
+    batch_number = (form.get("batch_number") or "").strip()
+    expiry = None
+    existing_batch_id = None
+
+    if batch_mode == "existing":
+        existing_batch_id = _select_id(form, "existing_batch_id", "Existing batch",
+                                       valid_batch_ids, errors)
+    elif batch_mode == "new":
+        if not BATCH_PATTERN.match(batch_number):
+            errors["batch_number"] = "Batch number must be 2-40 characters: letters, digits, . _ -"
+        expiry = _date(form, "expiry_date", "Expiry date", errors)
+        if expiry is not None:
+            if delivered_date is not None and expiry <= delivered_date:
+                errors["expiry_date"] = "Expiry date must be after the delivered date."
+            elif expiry < today:
+                errors["expiry_date"] = "Expiry date cannot already be expired."
+
+    notes = _optional_text(form, "notes", "Notes", errors)
+
+    return {
+        "received_quantity": received_quantity,
+        "delivered_date": delivered_date.isoformat() if delivered_date else None,
+        "batch_mode": batch_mode,
+        "batch_number": batch_number,
+        "expiry_date": expiry.isoformat() if expiry else None,
+        "existing_batch_id": existing_batch_id,
+        "notes": notes,
+    }, errors
+
+
+def validate_new_delivery(form, valid_medicine_ids, valid_facility_ids,
+                          forced_facility_id=None):
+    """Validate scheduling a new incoming delivery."""
+    errors = {}
+
+    if forced_facility_id is not None:
+        facility_id = forced_facility_id
+    else:
+        facility_id = _select_id(form, "facility_id", "Facility", valid_facility_ids, errors)
+
+    medicine_id = _select_id(form, "medicine_id", "Medicine", valid_medicine_ids, errors)
+    supplier_name = _text(form, "supplier_name", "Supplier name", errors, 2, 120)
+    quantity = _integer(form, "quantity", "Expected quantity", errors, 1, MAX_QUANTITY)
+    expected_date = _date(form, "expected_date", "Expected date", errors)
+
+    status = (form.get("status") or "scheduled").strip()
+    if status not in INCOMING_STATUSES:
+        errors["status"] = "Choose a valid incoming delivery status."
+
+    notes = _optional_text(form, "notes", "Notes", errors)
+
+    return {
+        "facility_id": facility_id,
+        "medicine_id": medicine_id,
+        "supplier_name": supplier_name,
+        "quantity": quantity,
+        "expected_date": expected_date.isoformat() if expected_date else None,
+        "status": status,
+        "notes": notes,
+    }, errors
+
+
+def validate_delivery_status(form):
+    """Validate updating the status of an unreceived delivery."""
+    errors = {}
+    status = (form.get("status") or "").strip()
+    if status not in MUTABLE_STATUSES:
+        errors["status"] = "Choose a valid delivery status."
+    notes = _optional_text(form, "notes", "Notes", errors)
+    return {"status": status, "notes": notes}, errors

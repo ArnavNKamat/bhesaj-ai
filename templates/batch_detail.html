@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "_macros.html" import expiry_badge, delta_badge %}
+{% block title %}Batch {{ batch.batch_number }}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Batch {{ batch.batch_number }}</h1>
+    <p class="muted">{{ batch.medicine_name }} ({{ batch.category }}) · {{ batch.facility_name }}</p>
+  </div>
+  <div class="header-actions">
+    {% if can_manage %}
+    <a class="btn btn-primary" href="{{ url_for('inventory.adjust_batch', batch_id=batch.id) }}">Adjust stock</a>
+    <a class="btn btn-light" href="{{ url_for('inventory.edit_batch', batch_id=batch.id) }}">Edit details</a>
+    {% endif %}
+    <a class="btn btn-light" href="{{ url_for('inventory.index') }}">Back to inventory</a>
+  </div>
+</header>
+
+<section class="cards" aria-label="Batch summary">
+  <div class="card stat">
+    <div class="stat-label">Remaining units</div>
+    <div class="stat-value">{{ batch.quantity_remaining }}</div>
+    <div class="muted small">{{ batch.unit }}s</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Received units</div>
+    <div class="stat-value">{{ batch.quantity_received }}</div>
+    <div class="muted small">Received {{ batch.received_date }}</div>
+  </div>
+  <div class="card stat {% if batch.expiry_status == 'expired' %}stat-alert{% elif batch.expiry_status == 'expiring' %}stat-warn{% endif %}">
+    <div class="stat-label">Expiry date</div>
+    <div class="stat-value stat-value-sm">{{ batch.expiry_date }}</div>
+    <div>{{ expiry_badge(batch.expiry_status) }}
+      <span class="muted small">
+        {% if batch.days_left < 0 %}{{ -batch.days_left }} day(s) ago
+        {% else %}{{ batch.days_left }} day(s) left{% endif %}
+      </span>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Batch metadata</h2>
+  <dl class="detail-grid">
+    <div><dt>Medicine</dt><dd>{{ batch.medicine_name }} ({{ batch.medicine_code }}) — {{ batch.generic_name }}</dd></div>
+    <div><dt>Category</dt><dd>{{ batch.category }}</dd></div>
+    <div><dt>Facility</dt><dd>{{ batch.facility_name }} ({{ batch.facility_code }}, {{ batch.district }})</dd></div>
+    <div><dt>Batch number</dt><dd>{{ batch.batch_number }}</dd></div>
+    <div><dt>Date received</dt><dd>{{ batch.received_date }}</dd></div>
+    <div><dt>Expiry date</dt><dd>{{ batch.expiry_date }}</dd></div>
+  </dl>
+</section>
+
+<section class="panel">
+  <h2>Batch transaction history</h2>
+  {% if history %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Timestamp (UTC)</th>
+          <th>Type</th>
+          <th class="num">Previous</th>
+          <th class="num">Change</th>
+          <th class="num">New qty</th>
+          <th>User</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for tx in history %}
+        <tr>
+          <td class="small muted">{{ tx.created_at }}</td>
+          <td><span class="badge badge-neutral">{{ transaction_labels[tx.transaction_type] }}</span></td>
+          <td class="num">{{ tx.previous_quantity }}</td>
+          <td class="num">{{ delta_badge(tx.quantity_change) }}</td>
+          <td class="num">{{ tx.new_quantity }}</td>
+          <td>{{ tx.actor_name }}</td>
+          <td>{{ tx.notes or '—' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No transactions recorded for this batch.</p>
+  {% endif %}
+</section>
+{% endblock %}

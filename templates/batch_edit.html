@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Edit batch {{ batch.batch_number }}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Edit batch {{ batch.batch_number }}</h1>
+    <p class="muted">{{ batch.medicine_name }} · {{ batch.facility_name }}</p>
+  </div>
+</header>
+
+<section class="panel narrow">
+  <p class="muted small">
+    Quantities cannot be overwritten directly (received: {{ batch.quantity_received }},
+    remaining: {{ batch.quantity_remaining }}). Use
+    <a href="{{ url_for('inventory.adjust_batch', batch_id=batch.id) }}">Adjust stock</a>
+    to record stock changes with an audit reason.
+  </p>
+
+  <form method="post" action="{{ url_for('inventory.edit_batch', batch_id=batch.id) }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label for="batch_number">Batch number</label>
+    <input id="batch_number" name="batch_number" type="text" maxlength="40"
+           value="{{ form.get('batch_number', '') }}" required>
+    {{ field_error(errors, 'batch_number') }}
+
+    <label for="received_date">Date received</label>
+    <input id="received_date" name="received_date" type="date"
+           value="{{ form.get('received_date', '') }}" required>
+    {{ field_error(errors, 'received_date') }}
+
+    <label for="expiry_date">Expiry date</label>
+    <input id="expiry_date" name="expiry_date" type="date"
+           value="{{ form.get('expiry_date', '') }}" required>
+    {{ field_error(errors, 'expiry_date') }}
+
+    <label for="notes">Reason for update <span class="muted small">(optional)</span></label>
+    <input id="notes" name="notes" type="text" maxlength="500"
+           value="{{ form.get('notes', '') }}">
+    {{ field_error(errors, 'notes') }}
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Save changes</button>
+      <a class="btn btn-light" href="{{ url_for('inventory.batch_detail', batch_id=batch.id) }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

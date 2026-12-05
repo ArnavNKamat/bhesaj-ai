@@ -20,12 +20,24 @@
       <nav class="nav" aria-label="Main navigation">
         <a href="{{ url_for('dashboard.index') }}"
            class="{% if request.endpoint == 'dashboard.index' %}active{% endif %}">Dashboard</a>
+        <div class="nav-heading">Inventory</div>
         <a href="{{ url_for('inventory.index') }}"
-           class="{% if request.endpoint == 'inventory.index' %}active{% endif %}">Inventory</a>
+           class="{% if request.endpoint in ('inventory.index', 'inventory.batch_detail', 'inventory.edit_batch', 'inventory.adjust_batch') %}active{% endif %}">Inventory</a>
         {% if g.user['role'] == ROLE_FACILITY_MANAGER %}
         <a href="{{ url_for('inventory.new_batch') }}"
            class="{% if request.endpoint == 'inventory.new_batch' %}active{% endif %}">Add batch</a>
+        {% elif g.user['role'] == ROLE_ADMIN %}
+        <a href="{{ url_for('inventory.admin_new_batch') }}"
+           class="{% if request.endpoint == 'inventory.admin_new_batch' %}active{% endif %}">Add batch</a>
         {% endif %}
+        {% if g.user['role'] in (ROLE_ADMIN, ROLE_FACILITY_MANAGER) %}
+        <a href="{{ url_for('inventory.consume') }}"
+           class="{% if request.endpoint == 'inventory.consume' %}active{% endif %}">Record consumption</a>
+        {% endif %}
+        <a href="{{ url_for('deliveries.index') }}"
+           class="{% if request.endpoint and request.endpoint.startswith('deliveries.') %}active{% endif %}">Deliveries</a>
+        <a href="{{ url_for('inventory.history') }}"
+           class="{% if request.endpoint == 'inventory.history' %}active{% endif %}">Activity log</a>
         {% if g.user['role'] == ROLE_ADMIN %}
         <div class="nav-heading">Administration</div>
         <a href="{{ url_for('admin.users') }}"

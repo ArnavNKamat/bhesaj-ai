@@ -28,3 +28,42 @@ document.querySelectorAll("[data-filter-input]").forEach(function (input) {
     });
   });
 });
+
+// Confirmation prompt before destructive / irreversible actions.
+document.querySelectorAll("form[data-confirm]").forEach(function (form) {
+  form.addEventListener("submit", function (event) {
+    if (!window.confirm(form.dataset.confirm)) {
+      event.preventDefault();
+    }
+  });
+});
+
+// Confirm only when the selected delivery status is "cancelled".
+document.querySelectorAll("form[data-cancel-confirm-select]").forEach(function (form) {
+  var select = document.getElementById(form.dataset.cancelConfirmSelect);
+  if (!select) { return; }
+  form.addEventListener("submit", function (event) {
+    if (select.value === "cancelled" &&
+        !window.confirm("Cancel this incoming delivery? Cancelled deliveries cannot be received.")) {
+      event.preventDefault();
+    }
+  });
+});
+
+// Toggle new vs existing batch fields on the delivery receipt form.
+document.querySelectorAll("[data-batch-mode-toggle]").forEach(function (select) {
+  var newBox = document.getElementById("batch-mode-new");
+  var existingBox = document.getElementById("batch-mode-existing");
+  if (!newBox) { return; }
+
+  function syncVisibility() {
+    var useExisting = select.value === "existing" && existingBox;
+    newBox.hidden = Boolean(useExisting);
+    if (existingBox) {
+      existingBox.hidden = !useExisting;
+    }
+  }
+
+  select.addEventListener("change", syncVisibility);
+  syncVisibility();
+});

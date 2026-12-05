@@ -1,58 +1,142 @@
 {% extends "base.html" %}
-{% from "_macros.html" import stock_badge %}
+{% from "_macros.html" import stock_badge, expiry_badge, delta_badge %}
 {% block title %}Inventory{% endblock %}
 {% block content %}
 <header class="page-header">
   <div>
-    <h1>Inventory</h1>
+    <h1>Inventory Management</h1>
     <p class="muted">
       {% if g.user['facility_id'] %}{{ g.user['facility_name'] }}{% else %}Network-wide view{% endif %}
     </p>
   </div>
-  {% if g.user['role'] == ROLE_FACILITY_MANAGER %}
-  <a class="btn btn-primary" href="{{ url_for('inventory.new_batch') }}">Add batch</a>
-  {% endif %}
+  <div class="header-actions">
+    {% if g.user['role'] == ROLE_FACILITY_MANAGER %}
+    <a class="btn btn-primary" href="{{ url_for('inventory.new_batch') }}">Add batch</a>
+    {% elif g.user['role'] == ROLE_ADMIN %}
+    <a class="btn btn-primary" href="{{ url_for('inventory.admin_new_batch') }}">Add batch</a>
+    {% endif %}
+    {% if g.user['role'] in (ROLE_ADMIN, ROLE_FACILITY_MANAGER) %}
+    <a class="btn btn-light" href="{{ url_for('inventory.consume') }}">Record consumption</a>
+    {% endif %}
+    <a class="btn btn-light" href="{{ url_for('deliveries.index') }}">Deliveries</a>
+  </div>
 </header>
 
-<div class="toolbar">
-  <div class="field-inline">
-    <label for="inventory-search">Search</label>
-    <input id="inventory-search" type="search" placeholder="Medicine, facility or batch"
-           data-filter-input data-filter-tables="stock-table,batch-table">
+<section class="cards cards-5" aria-label="Inventory summary">
+  <div class="card stat">
+    <div class="stat-label">Medicines available</div>
+    <div class="stat-value" id="inv-stat-medicines">{{ kpis.medicines_available }}</div>
   </div>
-  {% if facilities %}
-  <form method="get" action="{{ url_for('inventory.index') }}" class="field-inline">
-    <label for="facility_id">Facility</label>
-    <select id="facility_id" name="facility_id">
-      <option value="">All facilities</option>
-      {% for f in facilities %}
-      <option value="{{ f.id }}" {% if f.id == selected_facility_id %}selected{% endif %}>{{ f.name }}</option>
-      {% endfor %}
-    </select>
-    <button type="submit" class="btn btn-light">Apply</button>
-  </form>
-  {% endif %}
-</div>
+  <div class="card stat">
+    <div class="stat-label">Usable inventory units</div>
+    <div class="stat-value" id="inv-stat-units">{{ "{:,}".format(kpis.total_units) }}</div>
+  </div>
+  <div class="card stat {% if kpis.low_stock_medicines %}stat-warn{% endif %}">
+    <div class="stat-label">Low-stock medicines</div>
+    <div class="stat-value" id="inv-stat-low">{{ kpis.low_stock_medicines }}</div>
+  </div>
+  <div class="card stat {% if kpis.expiring_batches %}stat-warn{% endif %}">
+    <div class="stat-label">Batches nearing expiry</div>
+    <div class="stat-value" id="inv-stat-expiring">{{ kpis.expiring_batches }}</div>
+  </div>
+  <div class="card stat {% if kpis.expired_batches %}stat-alert{% endif %}">
+    <div class="stat-label">Expired batches</div>
+    <div class="stat-value" id="inv-stat-expired">{{ kpis.expired_batches }}</div>
+  </div>
+</section>
+
+<form method="get" action="{{ url_for('inventory.index') }}" class="panel filter-panel">
+  <div class="filter-grid">
+    <div>
+      <label for="inventory-search">Search</label>
+      <input id="inventory-search" name="q" type="search"
+             placeholder="Medicine, facility or batch"
+             value="{{ filters.q }}"
+             data-filter-input data-filter-tables="batch-table,stock-table">
+    </div>
+    <div>
+      <label for="filter-category">Category</label>
+      <select id="filter-category" name="category">
+        <option value="">All categories</option>
+        {% for cat in categories %}
+        <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% if facilities %}
+    <div>
+      <label for="facility_id">Facility</label>
+      <select id="facility_id" name="facility_id">
+        <option value="">All facilities</option>
+        {% for f in facilities %}
+        <option value="{{ f.id }}" {% if f.id == selected_facility_id %}selected{% endif %}>{{ f.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <div>
+      <label for="expiry_status">Expiry status</label>
+      <select id="expiry_status" name="expiry_status">
+        <option value="">All expiry states</option>
+        <option value="ok" {% if filters.expiry_status == 'ok' %}selected{% endif %}>Valid</option>
+        <option value="expiring" {% if filters.expiry_status == 'expiring' %}selected{% endif %}>Nearing expiry (≤30d)</option>
+        <option value="expired" {% if filters.expiry_status == 'expired' %}selected{% endif %}>Expired</option>
+      </select>
+    </div>
+    <div>
+      <label for="stock_status">Stock status</label>
+      <select id="stock_status" name="stock_status">
+        <option value="">All stock levels</option>
+        <option value="ok" {% if filters.stock_status == 'ok' %}selected{% endif %}>Sufficient</option>
+        <option value="low" {% if filters.stock_status == 'low' %}selected{% endif %}>Low stock</option>
+        <option value="critical" {% if filters.stock_status == 'critical' %}selected{% endif %}>Critical</option>
+      </select>
+    </div>
+  </div>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">Apply filters</button>
+    <a class="btn btn-light" href="{{ url_for('inventory.index') }}">Clear</a>
+  </div>
+</form>
 
 <section class="panel">
-  <h2>Stock by medicine</h2>
-  <p class="muted small">Usable units only (expired batches are excluded).</p>
+  <h2>Inventory batches</h2>
+  <p class="muted small">Showing {{ batch_rows|length }} batch(es). Expired batches are excluded from usable stock totals.</p>
   <div class="table-wrap">
-    <table id="stock-table">
-      <thead><tr><th>Facility</th><th>Medicine</th><th class="num">Units</th>
-        <th class="num">Threshold</th><th>Next expiry</th><th>Status</th></tr></thead>
-      <tbody>
-      {% for row in stock_rows %}
+    <table id="batch-table">
+      <thead>
         <tr>
-          <td>{{ row.facility_name }}</td>
-          <td>{{ row.medicine_name }}</td>
-          <td class="num">{{ row.units }}</td>
-          <td class="num">{{ row.low_stock_threshold }}</td>
-          <td>{{ row.next_expiry or '—' }}</td>
-          <td>{{ stock_badge(row.level) }}</td>
+          <th>Medicine</th>
+          <th>Category</th>
+          <th>Facility</th>
+          <th>Batch</th>
+          <th class="num">Received</th>
+          <th class="num">Remaining</th>
+          <th>Expiry date</th>
+          <th>Stock status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for b in batch_rows %}
+        <tr class="{% if b.expiry_status == 'expired' and b.quantity_remaining > 0 %}row-expired{% endif %}">
+          <td>{{ b.medicine_name }}</td>
+          <td>{{ b.category }}</td>
+          <td>{{ b.facility_name }}</td>
+          <td><a href="{{ url_for('inventory.batch_detail', batch_id=b.id) }}">{{ b.batch_number }}</a></td>
+          <td class="num">{{ b.quantity_received }}</td>
+          <td class="num">{{ b.quantity_remaining }}</td>
+          <td>{{ b.expiry_date }} {{ expiry_badge(b.expiry_status) }}</td>
+          <td>{{ stock_badge(b.stock_level) }}</td>
+          <td class="actions-cell">
+            <a class="link-action" href="{{ url_for('inventory.batch_detail', batch_id=b.id) }}">Details</a>
+            {% if g.user['role'] in (ROLE_ADMIN, ROLE_FACILITY_MANAGER) %}
+            · <a class="link-action" href="{{ url_for('inventory.adjust_batch', batch_id=b.id) }}">Adjust</a>
+            {% endif %}
+          </td>
         </tr>
       {% else %}
-        <tr><td colspan="6" class="empty">No inventory recorded yet.</td></tr>
+        <tr><td colspan="9" class="empty">No matching batches found.</td></tr>
       {% endfor %}
       </tbody>
     </table>
@@ -60,31 +144,78 @@
 </section>
 
 <section class="panel">
-  <h2>Batches</h2>
+  <h2>Stock by medicine</h2>
+  <p class="muted small">Usable units only (expired batches are excluded).</p>
   <div class="table-wrap">
-    <table id="batch-table">
-      <thead><tr><th>Facility</th><th>Medicine</th><th>Batch</th>
-        <th class="num">Remaining</th><th class="num">Received</th>
-        <th>Received on</th><th>Expiry</th></tr></thead>
-      <tbody>
-      {% for b in batch_rows %}
+    <table id="stock-table">
+      <thead>
         <tr>
-          <td>{{ b.facility_name }}</td>
-          <td>{{ b.medicine_name }}</td>
-          <td>{{ b.batch_number }}</td>
-          <td class="num">{{ b.quantity_remaining }}</td>
-          <td class="num">{{ b.quantity_received }}</td>
-          <td>{{ b.received_date }}</td>
-          <td>{{ b.expiry_date }}
-            {% if b.expiry_status == 'expired' %}<span class="badge badge-critical">Expired</span>
-            {% elif b.expiry_status == 'expiring' %}<span class="badge badge-low">Expiring soon</span>{% endif %}
-          </td>
+          <th>Facility</th>
+          <th>Medicine</th>
+          <th>Category</th>
+          <th class="num">Units</th>
+          <th class="num">Threshold</th>
+          <th>Next expiry</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for row in stock_rows %}
+        <tr>
+          <td>{{ row.facility_name }}</td>
+          <td>{{ row.medicine_name }}</td>
+          <td>{{ row.category }}</td>
+          <td class="num">{{ row.units }}</td>
+          <td class="num">{{ row.low_stock_threshold }}</td>
+          <td>{{ row.next_expiry or '—' }}</td>
+          <td>{{ stock_badge(row.level) }}</td>
         </tr>
       {% else %}
-        <tr><td colspan="7" class="empty">No batches recorded yet.</td></tr>
+        <tr><td colspan="7" class="empty">No matching inventory records.</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
+</section>
+
+<section class="panel">
+  <div class="panel-header-row">
+    <h2>Recent inventory activity</h2>
+    <a class="link-action" href="{{ url_for('inventory.history') }}">View full activity log</a>
+  </div>
+  {% if recent_activity %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Timestamp (UTC)</th>
+          <th>Type</th>
+          <th>Facility</th>
+          <th>Medicine</th>
+          <th>Batch</th>
+          <th class="num">Change</th>
+          <th class="num">New qty</th>
+          <th>User</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for tx in recent_activity %}
+        <tr>
+          <td class="small muted">{{ tx.created_at }}</td>
+          <td><span class="badge badge-neutral">{{ transaction_labels[tx.transaction_type] }}</span></td>
+          <td>{{ tx.facility_name }}</td>
+          <td>{{ tx.medicine_name }}</td>
+          <td><a href="{{ url_for('inventory.batch_detail', batch_id=tx.batch_id) }}">{{ tx.batch_number }}</a></td>
+          <td class="num">{{ delta_badge(tx.quantity_change) }}</td>
+          <td class="num">{{ tx.new_quantity }}</td>
+          <td>{{ tx.actor_name }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No inventory activity recorded yet.</p>
+  {% endif %}
 </section>
 {% endblock %}

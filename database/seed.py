@@ -24,6 +24,7 @@ from werkzeug.security import generate_password_hash
 
 from config import Config
 from database.db import connect
+from database.history import backfill_transaction_history
 from database.init_db import init_database
 
 # Demo accounts share one documented password. Override it with BHESAJ_DEMO_PASSWORD.
@@ -102,8 +103,8 @@ USERS = [
 ]
 
 TABLES_IN_DELETE_ORDER = [
-    "alerts", "procurement", "transfers", "deliveries", "consumption",
-    "inventory_batches", "users", "medicines", "facilities",
+    "inventory_transactions", "alerts", "procurement", "transfers", "deliveries",
+    "consumption", "inventory_batches", "users", "medicines", "facilities",
 ]
 
 
@@ -246,11 +247,12 @@ def seed_database(connection, demo_password=None):
                 # Each batch arrived through a (now completed) delivery.
                 connection.execute(
                     "INSERT INTO deliveries (facility_id, medicine_id, batch_id, supplier_name,"
-                    " quantity, expected_date, delivered_date, status)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, 'delivered')",
+                    " quantity, received_quantity, expected_date, delivered_date, status)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'delivered')",
                     (facility_ids[fac_code], medicine_ids[med_code], cursor.lastrowid,
                      "Northwind Medical Supplies", batch["quantity_received"],
-                     received_date.isoformat(), received_date.isoformat()),
+                     batch["quantity_received"], received_date.isoformat(),
+                     received_date.isoformat()),
                 )
 
             connection.executemany(
@@ -271,6 +273,7 @@ def seed_database(connection, demo_password=None):
         )
 
     connection.commit()
+    backfill_transaction_history(connection)
 
 
 def main():

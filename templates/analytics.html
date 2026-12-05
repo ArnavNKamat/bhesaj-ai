@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% from "_macros.html" import risk_badge %}
+{% block title %}Predictive Intelligence{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Predictive Intelligence</h1>
+    <p class="muted">{{ scope_label }} · {{ horizon_days }}-day projection as of {{ today }}</p>
+  </div>
+  <div class="header-actions">
+    <a class="btn btn-light" href="{{ url_for('analytics.forecasting') }}">Demand forecast</a>
+    <a class="btn btn-light" href="{{ url_for('analytics.stockout') }}">Stockout risk</a>
+    <a class="btn btn-light" href="{{ url_for('analytics.expiry') }}">Expiry risk</a>
+  </div>
+</header>
+
+<div class="notice-banner">
+  Decision-support estimates generated from historical consumption, FEFO batch dates, and
+  scheduled deliveries. Always apply clinical and operational judgement before acting.
+</div>
+
+<section class="cards cards-5" aria-label="Intelligence summary">
+  <div class="card stat {% if kpis.critical_stockout_count %}stat-alert{% endif %}">
+    <div class="stat-label">Critical stockout risk</div>
+    <div class="stat-value" id="analytics-stat-critical">{{ kpis.critical_stockout_count }}</div>
+  </div>
+  <div class="card stat {% if kpis.high_stockout_count %}stat-warn{% endif %}">
+    <div class="stat-label">High stockout risk</div>
+    <div class="stat-value" id="analytics-stat-high">{{ kpis.high_stockout_count }}</div>
+  </div>
+  <div class="card stat {% if kpis.batches_nearing_expiry %}stat-warn{% endif %}">
+    <div class="stat-label">Batches nearing expiry</div>
+    <div class="stat-value" id="analytics-stat-expiring">{{ kpis.batches_nearing_expiry }}</div>
+  </div>
+  <div class="card stat {% if kpis.estimated_wastage_units %}stat-warn{% endif %}">
+    <div class="stat-label">Estimated expiry wastage</div>
+    <div class="stat-value" id="analytics-stat-wastage">{{ "{:,}".format(kpis.estimated_wastage_units) }}</div>
+  </div>
+  <div class="card stat {% if kpis.facilities_needing_attention %}stat-alert{% endif %}">
+    <div class="stat-label">Facilities needing attention</div>
+    <div class="stat-value" id="analytics-stat-facilities">{{ kpis.facilities_needing_attention }}</div>
+  </div>
+</section>
+
+<form method="get" action="{{ url_for('analytics.index') }}" class="panel filter-panel">
+  <div class="filter-grid">
+    <div>
+      <label for="analytics-search">Search</label>
+      <input id="analytics-search" name="q" type="search"
+             placeholder="Medicine, facility or batch"
+             value="{{ search }}"
+             data-filter-input data-filter-tables="stockout-table,expiry-table">
+    </div>
+    {% if facilities %}
+    <div>
+      <label for="facility_id">Facility</label>
+      <select id="facility_id" name="facility_id">
+        <option value="">All facilities</option>
+        {% for f in facilities %}
+        <option value="{{ f.id }}" {% if f.id == selected_facility_id %}selected{% endif %}>{{ f.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+  </div>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">Apply</button>
+    <a class="btn btn-light" href="{{ url_for('analytics.index') }}">Clear</a>
+  </div>
+</form>
+
+<section class="panel">
+  <div class="panel-header-row">
+    <h2>Stockout predictions</h2>
+    <a class="link-action" href="{{ url_for('analytics.stockout') }}">Full stockout analysis</a>
+  </div>
+  <div class="table-wrap">
+    <table id="stockout-table">
+      <thead>
+        <tr>
+          <th>Facility</th>
+          <th>Medicine</th>
+          <th class="num">Usable stock</th>
+          <th class="num">Forecast / day</th>
+          <th class="num">Days remaining</th>
+          <th>Predicted stockout</th>
+          <th>Risk level</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for r in stockouts %}
+        <tr>
+          <td>{{ r.facility_name }}</td>
+          <td>{{ r.medicine_name }}
+            <div class="small muted">{{ r.explanation }}</div>
+          </td>
+          <td class="num">{{ r.usable_stock }} {{ r.unit }}s</td>
+          <td class="num">{{ "%.2f"|format(r.daily_demand) }}</td>
+          <td class="num">
+            {% if r.days_remaining is not none %}{{ r.days_remaining }}
+            {% elif r.risk_level == 'SAFE' %}&gt;{{ horizon_days }}d
+            {% else %}—{% endif %}
+          </td>
+          <td>{{ r.predicted_stockout_date or '—' }}</td>
+          <td>
+            {{ risk_badge(r.risk_level) }}
+            {% if r.safety_stock_breach %}
+              <div class="small muted">Safety stock breach</div>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="empty">No matching stockout predictions.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-header-row">
+    <h2>Expiry intelligence</h2>
+    <a class="link-action" href="{{ url_for('analytics.expiry') }}">Full expiry analysis</a>
+  </div>
+  <div class="table-wrap">
+    <table id="expiry-table">
+      <thead>
+        <tr>
+          <th>Facility</th>
+          <th>Medicine</th>
+          <th>Batch</th>
+          <th class="num">Remaining</th>
+          <th>Expiry date</th>
+          <th class="num">Days left</th>
+          <th class="num">Est. wastage</th>
+          <th>Expiry risk</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for e in expiries %}
+        <tr>
+          <td>{{ e.facility_name }}</td>
+          <td>{{ e.medicine_name }}</td>
+          <td><a href="{{ url_for('inventory.batch_detail', batch_id=e.batch_id) }}">{{ e.batch_number }}</a></td>
+          <td class="num">{{ e.quantity_remaining }}</td>
+          <td>{{ e.expiry_date }}</td>
+          <td class="num">{{ e.days_until_expiry }}</td>
+          <td class="num">
+            {% if e.estimated_wastage is not none %}{{ e.estimated_wastage }}
+            {% else %}—{% endif %}
+          </td>
+          <td>{{ risk_badge(e.expiry_risk) }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="empty">No active batches to analyze.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

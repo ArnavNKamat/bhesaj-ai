@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "_macros.html" import risk_badge %}
+{% block title %}Expiry Intelligence{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Medicine expiry intelligence</h1>
+    <p class="muted">FEFO batch-level wastage simulation as of {{ today }}</p>
+  </div>
+  <a class="btn btn-light" href="{{ url_for('analytics.index') }}">Intelligence overview</a>
+</header>
+
+<div class="notice-banner">
+  Batches of the same medicine at each facility are simulated together in FEFO order. Batches expiring
+  more than 60 days out are not marked Safe if projected demand is insufficient to consume them.
+  No stock is automatically transferred or discarded.
+</div>
+
+<form method="get" action="{{ url_for('analytics.expiry') }}" class="panel filter-panel">
+  <div class="filter-grid">
+    <div>
+      <label for="expiry-search">Search</label>
+      <input id="expiry-search" name="q" type="search"
+             placeholder="Medicine, facility or batch"
+             value="{{ filters.q }}"
+             data-filter-input data-filter-tables="expiry-detail-table">
+    </div>
+    {% if facilities %}
+    <div>
+      <label for="facility_id">Facility</label>
+      <select id="facility_id" name="facility_id">
+        <option value="">All facilities</option>
+        {% for f in facilities %}
+        <option value="{{ f.id }}" {% if f.id == selected_facility_id %}selected{% endif %}>{{ f.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <div>
+      <label for="risk">Expiry risk</label>
+      <select id="risk" name="risk">
+        <option value="">All expiry risk levels</option>
+        {% for key, label in expiry_risk_labels.items() %}
+        <option value="{{ key }}" {% if filters.risk == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">Apply</button>
+    <a class="btn btn-light" href="{{ url_for('analytics.expiry') }}">Clear</a>
+  </div>
+</form>
+
+<section class="panel">
+  <h2>Batch expiry analysis ({{ expiries|length }})</h2>
+  <div class="table-wrap">
+    <table id="expiry-detail-table">
+      <thead>
+        <tr>
+          <th>Facility</th>
+          <th>Medicine</th>
+          <th>Batch</th>
+          <th class="num">Remaining</th>
+          <th>Expiry</th>
+          <th class="num">Days left</th>
+          <th class="num">Est. wastage</th>
+          <th>Risk</th>
+          <th>Explanation &amp; recommendations</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for e in expiries %}
+        <tr>
+          <td>{{ e.facility_name }}</td>
+          <td>{{ e.medicine_name }}</td>
+          <td><a href="{{ url_for('inventory.batch_detail', batch_id=e.batch_id) }}">{{ e.batch_number }}</a></td>
+          <td class="num">{{ e.quantity_remaining }}</td>
+          <td>{{ e.expiry_date }}</td>
+          <td class="num">{{ e.days_until_expiry }}</td>
+          <td class="num">
+            {% if e.estimated_wastage is not none %}{{ e.estimated_wastage }}
+            {% else %}—{% endif %}
+          </td>
+          <td>{{ risk_badge(e.expiry_risk) }}</td>
+          <td class="small">
+            <div>{{ e.explanation }}</div>
+            {% if e.recommendations %}
+            <ul class="rec-list">
+              {% for rec in e.recommendations %}<li>{{ rec }}</li>{% endfor %}
+            </ul>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="9" class="empty">No matching batches found.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

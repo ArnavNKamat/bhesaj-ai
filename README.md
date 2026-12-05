@@ -4,10 +4,10 @@ BHESAJ AI is an AI-powered **Medicine Supply Intelligence Platform** that helps 
 facilities monitor medicine inventory, spot shortages and surplus, reduce expiry wastage, and
 share stock across facilities.
 
-> **Project status: Phase 2 — Complete Inventory Management.**
-> Builds on Phase 1 with batch management, FEFO consumption, incoming delivery receipt,
-> multi-criteria search/filtering, and an append-only inventory audit log.
-> The AI assistant, stock-out predictions and redistribution algorithms are **not** built yet.
+> **Project status: Phase 3 — Predictive Stockout & Expiry Intelligence.**
+> Adds transparent, rule-based demand forecasting, day-by-day FEFO stockout projection,
+> safety-stock planning estimates, batch expiry wastage simulation, and the `/analytics/`
+> dashboard. Redistribution, procurement planning, and the AI assistant are **not** built yet.
 
 All data in this repository is **synthetic**. No real facilities, patients or healthcare data
 are used or stored.
@@ -96,6 +96,9 @@ create your own users and never reuse this password anywhere real.
   into a new or existing batch inside a transaction, and block duplicate receipts.
 - **Append-only Audit Log** (`/inventory/history`) — records user, facility, medicine, batch,
   transaction type, previous/new quantities, delta and notes in `inventory_transactions`.
+- **Predictive Intelligence (`/analytics/`)** — read-only decision-support views for
+  demand forecasting (`/analytics/forecasting`), stockout risk (`/analytics/stockout`), and
+  batch expiry wastage (`/analytics/expiry`), strictly scoped by role and facility.
 - **Health check** — `GET /health` returns `{"status": "ok"}` (HTTP 503 if the database is down).
 - Input validation on every form, CSRF protection on every POST, friendly error pages, and
   security headers (including a strict Content-Security-Policy — no inline scripts or styles).
@@ -116,10 +119,14 @@ bhesaj-ai/
 │   ├── history.py          Audit-trail backfill for pre-existing / seeded stock
 │   ├── init_db.py          Creates/upgrades the tables safely
 │   └── seed.py             Loads synthetic demo data
+├── intelligence/           Transparent Phase 3 prediction engines (read-only)
+│   ├── forecasting.py        Weighted Moving Average demand forecasting
+│   ├── stockout.py           Day-by-day FEFO stockout & safety-stock engine
+│   └── expiry.py             FEFO batch expiry & wastage simulation
 ├── models/                 SQL queries (parameterized), one file per area
 │   ├── user.py  facility.py  medicine.py  inventory.py  delivery.py  transaction.py
 ├── routes/                 Flask blueprints
-│   ├── auth.py  dashboard.py  inventory.py  deliveries.py  admin.py  health.py
+│   ├── auth.py  dashboard.py  inventory.py  deliveries.py  analytics.py  admin.py  health.py
 ├── services/               Logic shared by the routes
 │   ├── auth_service.py     Password hashing and login check
 │   ├── access_control.py   @login_required and @roles_required
@@ -127,7 +134,8 @@ bhesaj-ai/
 │   ├── validation.py       Form validation
 │   ├── dashboard_service.py
 │   ├── inventory_service.py  Dashboard KPIs, FEFO consumption, batch edits/adjustments
-│   └── delivery_service.py   Transactional delivery receipt and status updates
+│   ├── delivery_service.py   Transactional delivery receipt and status updates
+│   └── analytics_service.py  Bulk-loaded orchestration for Modules A, B, and C
 ├── templates/              Jinja2 HTML pages
 ├── static/css/style.css
 ├── static/js/app.js        Password show/hide and table search
@@ -162,7 +170,43 @@ facility (other roles must not); a transfer cannot go from a facility to itself.
 - The dev server listens on `127.0.0.1` only. For anything beyond a local demo, run behind a
   production server with HTTPS, set `SESSION_COOKIE_SECURE=1`, and add login rate limiting.
 
-## Not in Phase 2 (planned for later)
+## Predictive intelligence methodology (Phase 3)
 
-AI assistant · stock-out prediction · redistribution recommendations · editing/deactivating
-users, facilities and medicines · supply proposal workflow.
+> **Important:** All predictions are transparent arithmetic estimates derived from historical
+> consumption and current inventory records. They are decision-support indicators, **not**
+> machine-learning predictions, clinical assessments, or guaranteed service-level outcomes.
+
+### 1. Demand forecasting (`intelligence/forecasting.py`)
+
+Uses a **Weighted Moving Average** across up to three trailing complete 7-day periods ending
+yesterday (`today - 1`), so incomplete current-day or partial starter weeks never skew totals:
+
+$$\text{Weighted Weekly Demand} = \frac{1 \cdot D_1 + 2 \cdot D_2 + 3 \cdot D_3}{1 + 2 + 3}$$
+
+$$\text{Daily Demand} = \frac{\text{Weighted Weekly Demand}}{7}, \qquad \text{Monthly Demand (30d)} = \text{Daily Demand} \times 30$$
+
+- Data-quality categories: **High** (3 complete 7-day periods), **Medium** (2 complete periods, weights `1:2`), **Low** (1 complete period), or **Insufficient data** (`< 1` complete 7-day period).
+- Missing consumption days are **not** silently treated as zero (the schema stores `quantity > 0` only).
+
+### 2. Stockout projection & safety stock (`intelligence/stockout.py`)
+
+- **Usable inventory:** Non-expired (`expiry_date >= today`), non-empty batches only. Pending deliveries are excluded from current usable stock.
+- **Day-by-day FEFO projection (60-day planning horizon):** Starts with current usable batches, drops batches as they expire, adds `scheduled`, `in_transit`, and future `delayed` deliveries only on their valid expected arrival dates (`>= today`), and deducts forecast daily demand in FEFO order. Overdue (`expected_date < today`) and `cancelled` deliveries are excluded.
+- **Safety stock planning estimate:** `Safety Stock = Z × Daily Demand Std Dev × √Lead Time`, using `Z = 1.65` (an assumed 95% one-sided planning target, not a real-world guarantee) and `Lead Time = 7 days`. Unavailable when historical data is insufficient.
+- **Stockout risk thresholds:** `CRITICAL` (≤ 3 days), `HIGH` (≤ 7 days), `MEDIUM` (≤ 14 days), `LOW` (> 14 days within horizon), `SAFE` (no stockout within 60-day horizon), `INSUFFICIENT_DATA`. Safety-stock breaches are flagged separately.
+
+### 3. Expiry intelligence (`intelligence/expiry.py`)
+
+- Simulates all active batches of a `(facility, medicine)` pair together in FEFO order so earlier-expiring batches absorb demand before later batches.
+- **Expiry risk thresholds:** `EXPIRED` (`< 0` days), `CRITICAL` (`0–7` days), `HIGH` (`8–15` days), `WARNING` (`16–30` days), `UPCOMING` (`31–60` days), `SAFE` (`> 60` days **only** when projected demand consumes the batch before expiry; otherwise elevated to `WARNING`), and `INSUFFICIENT_DATA`.
+- Predictions never automatically transfer or discard stock.
+
+### Limitations
+
+- Assumes recent 3-week weighted demand continues smoothly over the projection horizon (does not model seasonality, outbreaks, or clinic closures).
+- Scheduled incoming deliveries without batch expiry metadata are modeled with a 365-day virtual shelf life once they arrive on their expected date.
+
+## Not in Phase 3 (planned for later)
+
+AI chatbot assistant · automated redistribution recommendations · procurement planning ·
+editing/deactivating users, facilities and medicines.

@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% from "_macros.html" import confidence_badge %}
+{% block title %}Demand Forecasting{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Medicine demand forecasting</h1>
+    <p class="muted">{{ method_name }} · as of {{ today }}</p>
+  </div>
+  <a class="btn btn-light" href="{{ url_for('analytics.index') }}">Intelligence overview</a>
+</header>
+
+<div class="notice-banner">
+  <strong>Methodology:</strong> Weighted Moving Average across the three most recent complete
+  7-day periods ending yesterday: <code>(1×W1 + 2×W2 + 3×W3) / 6</code>, then divided by 7 for
+  estimated daily demand. Missing days are not silently treated as zero.
+</div>
+
+<form method="get" action="{{ url_for('analytics.forecasting') }}" class="panel filter-panel">
+  <div class="filter-grid">
+    <div>
+      <label for="forecast-search">Search</label>
+      <input id="forecast-search" name="q" type="search"
+             placeholder="Medicine or facility"
+             value="{{ filters.q }}"
+             data-filter-input data-filter-tables="forecast-table">
+    </div>
+    {% if facilities %}
+    <div>
+      <label for="facility_id">Facility</label>
+      <select id="facility_id" name="facility_id">
+        <option value="">All facilities</option>
+        {% for f in facilities %}
+        <option value="{{ f.id }}" {% if f.id == selected_facility_id %}selected{% endif %}>{{ f.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <div>
+      <label for="confidence">Data quality</label>
+      <select id="confidence" name="confidence">
+        <option value="">All quality levels</option>
+        {% for key, label in confidence_labels.items() %}
+        <option value="{{ key }}" {% if filters.confidence == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">Apply</button>
+    <a class="btn btn-light" href="{{ url_for('analytics.forecasting') }}">Clear</a>
+  </div>
+</form>
+
+<section class="panel">
+  <h2>Forecasted demand ({{ forecasts|length }})</h2>
+  <div class="table-wrap">
+    <table id="forecast-table">
+      <thead>
+        <tr>
+          <th>Facility</th>
+          <th>Medicine</th>
+          <th>Weekly history (W1 / W2 / W3)</th>
+          <th>Trend</th>
+          <th class="num">Daily</th>
+          <th class="num">Weekly</th>
+          <th class="num">Monthly (30d)</th>
+          <th>Data quality</th>
+          <th>Explanation</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for fc in forecasts %}
+        <tr>
+          <td>{{ fc.facility_name }}</td>
+          <td>{{ fc.medicine_name }} <span class="muted small">({{ fc.unit }})</span></td>
+          <td class="small">
+            {% for w in fc.weeks %}
+              {% if w.is_complete %}{{ w.total }}{% else %}{{ w.observed_partial_total }}*{% endif %}{% if not loop.last %} / {% endif %}
+            {% endfor %}
+            <div class="muted small">{{ fc.recorded_days }}d · {{ fc.recorded_units }} units total</div>
+          </td>
+          <td>
+            <svg class="trend-svg" viewBox="0 0 116 32" role="img"
+                 aria-label="Weekly totals and forecast trend">
+              {% for bar in fc.trend_bars %}
+              <rect x="{{ bar.x }}" y="{{ bar.y }}" width="20" height="{{ bar.height }}" rx="2"
+                    class="{% if bar.is_forecast %}trend-bar-forecast{% else %}trend-bar{% endif %}">
+                <title>{{ bar.value }}</title>
+              </rect>
+              {% endfor %}
+            </svg>
+          </td>
+          <td class="num">{{ "%.2f"|format(fc.daily_demand) }}</td>
+          <td class="num">{{ "%.2f"|format(fc.weekly_demand) }}</td>
+          <td class="num">{{ "%.1f"|format(fc.monthly_demand) }}</td>
+          <td>{{ confidence_badge(fc.confidence) }}</td>
+          <td class="small">{{ fc.explanation }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="9" class="empty">No matching demand forecasts.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted small">* Incomplete 7-day period (excluded from weighted average). Green bar shows weighted weekly forecast.</p>
+</section>
+{% endblock %}

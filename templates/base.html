@@ -38,6 +38,15 @@
            class="{% if request.endpoint and request.endpoint.startswith('deliveries.') %}active{% endif %}">Deliveries</a>
         <a href="{{ url_for('inventory.history') }}"
            class="{% if request.endpoint == 'inventory.history' %}active{% endif %}">Activity log</a>
+        <div class="nav-heading">Intelligence</div>
+        <a href="{{ url_for('analytics.index') }}"
+           class="{% if request.endpoint == 'analytics.index' %}active{% endif %}">Overview</a>
+        <a href="{{ url_for('analytics.forecasting') }}"
+           class="{% if request.endpoint == 'analytics.forecasting' %}active{% endif %}">Demand forecast</a>
+        <a href="{{ url_for('analytics.stockout') }}"
+           class="{% if request.endpoint == 'analytics.stockout' %}active{% endif %}">Stockout risk</a>
+        <a href="{{ url_for('analytics.expiry') }}"
+           class="{% if request.endpoint == 'analytics.expiry' %}active{% endif %}">Expiry risk</a>
         {% if g.user['role'] == ROLE_ADMIN %}
         <div class="nav-heading">Administration</div>
         <a href="{{ url_for('admin.users') }}"

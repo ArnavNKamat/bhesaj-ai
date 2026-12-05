@@ -33,3 +33,21 @@
   {% elif change < 0 %}<span class="delta-neg">{{ change }}</span>
   {% else %}<span class="muted">0</span>{% endif %}
 {% endmacro %}
+
+{# Predictive risk badge for stockout & expiry tiers #}
+{% macro risk_badge(level) %}
+  {% if level in ('CRITICAL', 'EXPIRED') %}<span class="badge badge-critical">{{ level|replace('_', ' ')|title }}</span>
+  {% elif level == 'HIGH' %}<span class="badge badge-high">High</span>
+  {% elif level in ('MEDIUM', 'WARNING') %}<span class="badge badge-low">{{ level|title }}</span>
+  {% elif level in ('LOW', 'UPCOMING') %}<span class="badge badge-info">{{ level|title }}</span>
+  {% elif level == 'SAFE' %}<span class="badge badge-ok">Safe</span>
+  {% else %}<span class="badge badge-neutral">Insufficient data</span>{% endif %}
+{% endmacro %}
+
+{# Forecast confidence badge #}
+{% macro confidence_badge(conf) %}
+  {% if conf == 'high' %}<span class="badge badge-ok">High</span>
+  {% elif conf == 'medium' %}<span class="badge badge-info">Medium</span>
+  {% elif conf == 'low' %}<span class="badge badge-low">Low</span>
+  {% else %}<span class="badge badge-neutral">Insufficient</span>{% endif %}
+{% endmacro %}

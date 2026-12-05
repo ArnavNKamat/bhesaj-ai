@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}BHESAJ AI{% endblock %} · BHESAJ AI</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="{% if g.user %}app-body{% else %}guest-body{% endif %}">
+{% if g.user %}
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">+</span>
+        <div>
+          <div class="brand-name">BHESAJ AI</div>
+          <div class="brand-tagline">Predict. Prevent. Protect.</div>
+        </div>
+      </div>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="{{ url_for('dashboard.index') }}"
+           class="{% if request.endpoint == 'dashboard.index' %}active{% endif %}">Dashboard</a>
+        <a href="{{ url_for('inventory.index') }}"
+           class="{% if request.endpoint == 'inventory.index' %}active{% endif %}">Inventory</a>
+        {% if g.user['role'] == ROLE_FACILITY_MANAGER %}
+        <a href="{{ url_for('inventory.new_batch') }}"
+           class="{% if request.endpoint == 'inventory.new_batch' %}active{% endif %}">Add batch</a>
+        {% endif %}
+        {% if g.user['role'] == ROLE_ADMIN %}
+        <div class="nav-heading">Administration</div>
+        <a href="{{ url_for('admin.users') }}"
+           class="{% if request.endpoint == 'admin.users' %}active{% endif %}">Users</a>
+        <a href="{{ url_for('admin.facilities') }}"
+           class="{% if request.endpoint == 'admin.facilities' %}active{% endif %}">Facilities</a>
+        <a href="{{ url_for('admin.medicines') }}"
+           class="{% if request.endpoint == 'admin.medicines' %}active{% endif %}">Medicines</a>
+        {% endif %}
+      </nav>
+      <div class="sidebar-user">
+        <div class="user-name">{{ g.user['full_name'] }}</div>
+        <div class="user-role">{{ role_labels[g.user['role']] }}</div>
+        {% if g.user['facility_name'] %}<div class="user-facility">{{ g.user['facility_name'] }}</div>{% endif %}
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-light btn-block">Sign out</button>
+        </form>
+      </div>
+    </aside>
+    <main class="content">
+      {% include "_flash.html" %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+{% else %}
+  {% block guest %}{% endblock %}
+{% endif %}
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

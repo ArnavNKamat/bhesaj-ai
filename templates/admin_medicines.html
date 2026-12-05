@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Medicines{% endblock %}
+{% block content %}
+<header class="page-header"><div><h1>Medicines</h1>
+  <p class="muted">The shared medicine catalogue.</p></div></header>
+
+<section class="panel">
+  <h2>Catalogue</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Code</th><th>Name</th><th>Generic name</th><th>Category</th>
+        <th>Unit</th><th class="num">Low-stock threshold</th></tr></thead>
+      <tbody>
+      {% for m in medicines %}
+        <tr>
+          <td>{{ m.code }}</td><td>{{ m.name }}</td><td>{{ m.generic_name }}</td>
+          <td>{{ m.category }}</td><td>{{ m.unit }}</td>
+          <td class="num">{{ m.low_stock_threshold }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel narrow">
+  <h2>Add medicine</h2>
+  <form method="post" action="{{ url_for('admin.medicines') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="code">Code (e.g. MED-012)</label>
+    <input id="code" name="code" type="text" maxlength="20" value="{{ form.get('code', '') }}" required>
+    {{ field_error(errors, 'code') }}
+    <label for="name">Name</label>
+    <input id="name" name="name" type="text" maxlength="120" value="{{ form.get('name', '') }}" required>
+    {{ field_error(errors, 'name') }}
+    <label for="generic_name">Generic name</label>
+    <input id="generic_name" name="generic_name" type="text" maxlength="120" value="{{ form.get('generic_name', '') }}" required>
+    {{ field_error(errors, 'generic_name') }}
+    <label for="category">Category</label>
+    <input id="category" name="category" type="text" maxlength="60" value="{{ form.get('category', '') }}" required>
+    {{ field_error(errors, 'category') }}
+    <label for="unit">Unit</label>
+    <select id="unit" name="unit" required>
+      {% for unit in units %}
+      <option value="{{ unit }}" {% if form.get('unit') == unit %}selected{% endif %}>{{ unit }}</option>
+      {% endfor %}
+    </select>
+    {{ field_error(errors, 'unit') }}
+    <label for="low_stock_threshold">Low-stock threshold (units per facility)</label>
+    <input id="low_stock_threshold" name="low_stock_threshold" type="number" min="0" max="1000000"
+           value="{{ form.get('low_stock_threshold', '') }}" required>
+    {{ field_error(errors, 'low_stock_threshold') }}
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Add medicine</button></div>
+  </form>
+</section>
+{% endblock %}

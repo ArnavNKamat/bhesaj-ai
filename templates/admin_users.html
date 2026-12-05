@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<header class="page-header"><div><h1>Users</h1>
+  <p class="muted">Create accounts and assign roles.</p></div></header>
+
+<section class="panel">
+  <h2>Accounts</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Facility</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for u in users %}
+        <tr>
+          <td>{{ u.username }}</td><td>{{ u.full_name }}</td>
+          <td>{{ roles[u.role] }}</td><td>{{ u.facility_name or '—' }}</td>
+          <td>{% if u.is_active %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge badge-neutral">Inactive</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel narrow">
+  <h2>Create user</h2>
+  <form method="post" action="{{ url_for('admin.users') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" maxlength="50" autocomplete="off"
+           value="{{ form.get('username', '') }}" required>
+    {{ field_error(errors, 'username') }}
+    <label for="full_name">Full name</label>
+    <input id="full_name" name="full_name" type="text" maxlength="100"
+           value="{{ form.get('full_name', '') }}" required>
+    {{ field_error(errors, 'full_name') }}
+    <label for="password">Password (min. 8 characters)</label>
+    <input id="password" name="password" type="password" maxlength="128"
+           autocomplete="new-password" required>
+    {{ field_error(errors, 'password') }}
+    <label for="role">Role</label>
+    <select id="role" name="role" required>
+      {% for value, label in roles.items() %}
+      <option value="{{ value }}" {% if form.get('role') == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    {{ field_error(errors, 'role') }}
+    <label for="facility_id">Facility <span class="muted small">(Facility Managers only)</span></label>
+    <select id="facility_id" name="facility_id">
+      <option value="">— none —</option>
+      {% for f in facilities %}
+      <option value="{{ f.id }}" {% if form.get('facility_id') == f.id|string %}selected{% endif %}>{{ f.name }}</option>
+      {% endfor %}
+    </select>
+    {{ field_error(errors, 'facility_id') }}
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Create user</button></div>
+  </form>
+</section>
+{% endblock %}

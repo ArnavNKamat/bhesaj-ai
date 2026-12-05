@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Add inventory batch{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Add inventory batch</h1>
+    <p class="muted">Recording stock received at {{ g.user['facility_name'] }}.</p>
+  </div>
+</header>
+
+<section class="panel narrow">
+  <form method="post" action="{{ url_for('inventory.new_batch') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label for="medicine_id">Medicine</label>
+    <select id="medicine_id" name="medicine_id" required>
+      <option value="">Select a medicine…</option>
+      {% for m in medicines %}
+      <option value="{{ m.id }}" {% if form.get('medicine_id') == m.id|string %}selected{% endif %}>
+        {{ m.name }} ({{ m.unit }})</option>
+      {% endfor %}
+    </select>
+    {{ field_error(errors, 'medicine_id') }}
+
+    <label for="batch_number">Batch number</label>
+    <input id="batch_number" name="batch_number" type="text" maxlength="40"
+           value="{{ form.get('batch_number', '') }}" required>
+    {{ field_error(errors, 'batch_number') }}
+
+    <label for="quantity">Quantity received (units)</label>
+    <input id="quantity" name="quantity" type="number" min="1" max="1000000" step="1"
+           value="{{ form.get('quantity', '') }}" required>
+    {{ field_error(errors, 'quantity') }}
+
+    <label for="expiry_date">Expiry date</label>
+    <input id="expiry_date" name="expiry_date" type="date" min="{{ tomorrow }}"
+           value="{{ form.get('expiry_date', '') }}" required>
+    {{ field_error(errors, 'expiry_date') }}
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Save batch</button>
+      <a class="btn btn-light" href="{{ url_for('inventory.index') }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

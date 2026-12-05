@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Sign in{% endblock %}
+{% block guest %}
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="brand brand-center">
+      <span class="brand-mark" aria-hidden="true">+</span>
+      <div>
+        <div class="brand-name">BHESAJ AI</div>
+        <div class="brand-tagline">Predict. Prevent. Protect.</div>
+      </div>
+    </div>
+    <h1>Sign in</h1>
+    <p class="muted">Medicine supply intelligence for healthcare facilities.</p>
+    {% include "_flash.html" %}
+    <form method="post" action="{{ url_for('auth.login') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" value="{{ username }}"
+             autocomplete="username" maxlength="50" required autofocus>
+      {{ field_error(errors, 'username') }}
+      <label for="password">Password</label>
+      <div class="password-row">
+        <input id="password" name="password" type="password"
+               autocomplete="current-password" maxlength="128" required>
+        <button type="button" class="btn btn-light" data-toggle-password="password"
+                aria-controls="password">Show</button>
+      </div>
+      {{ field_error(errors, 'password') }}
+      <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+    </form>
+    <p class="muted small">Demonstration system: synthetic data only. No patient information is stored.</p>
+  </div>
+</div>
+{% endblock %}

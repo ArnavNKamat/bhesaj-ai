@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stock_badge, delivery_badge %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Dashboard</h1>
+    <p class="muted">{{ data.scope_label }} · as of {{ data.today }}</p>
+  </div>
+</header>
+
+<section class="cards" aria-label="Summary">
+  <div class="card stat">
+    <div class="stat-label">{% if g.user['facility_id'] %}Your facility{% else %}Facilities{% endif %}</div>
+    <div class="stat-value" id="stat-facilities">{{ data.total_facilities }}</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Medicines in catalogue</div>
+    <div class="stat-value" id="stat-medicines">{{ data.total_medicines }}</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Usable inventory units</div>
+    <div class="stat-value" id="stat-units">{{ "{:,}".format(data.total_units) }}</div>
+  </div>
+  <div class="card stat {% if data.low_stock %}stat-alert{% endif %}">
+    <div class="stat-label">Low-stock items</div>
+    <div class="stat-value" id="stat-low">{{ data.low_stock|length }}</div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Low-stock indicators</h2>
+  {% if data.low_stock %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Facility</th><th>Medicine</th><th class="num">Units</th>
+        <th class="num">Threshold</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for item in data.low_stock %}
+        <tr>
+          <td>{{ item.facility_name }}</td>
+          <td>{{ item.medicine_name }}</td>
+          <td class="num">{{ item.units }}</td>
+          <td class="num">{{ item.low_stock_threshold }}</td>
+          <td>{{ stock_badge(item.level) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No items are below their low-stock threshold.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Upcoming deliveries</h2>
+  {% if data.upcoming_deliveries %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Expected</th><th>Facility</th><th>Medicine</th>
+        <th class="num">Quantity</th><th>Supplier</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for d in data.upcoming_deliveries %}
+        <tr>
+          <td>{{ d.expected_date }}</td>
+          <td>{{ d.facility_name }}</td>
+          <td>{{ d.medicine_name }}</td>
+          <td class="num">{{ d.quantity }} {{ d.unit }}s</td>
+          <td>{{ d.supplier_name }}</td>
+          <td>{{ delivery_badge(d.status) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No deliveries are scheduled.</p>
+  {% endif %}
+</section>
+{% endblock %}

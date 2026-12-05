@@ -1,0 +1,18 @@
+{# Reusable form-field error line: {{ field_error(errors, 'name') }} #}
+{% macro field_error(errors, name) %}
+  {% if errors and errors.get(name) %}<p class="field-error">{{ errors[name] }}</p>{% endif %}
+{% endmacro %}
+
+{# Stock level badge for 'ok' / 'low' / 'critical' #}
+{% macro stock_badge(level) %}
+  {% if level == 'critical' %}<span class="badge badge-critical">Critical</span>
+  {% elif level == 'low' %}<span class="badge badge-low">Low stock</span>
+  {% else %}<span class="badge badge-ok">OK</span>{% endif %}
+{% endmacro %}
+
+{# Delivery status badge #}
+{% macro delivery_badge(status) %}
+  {% if status == 'delayed' %}<span class="badge badge-critical">Delayed</span>
+  {% elif status == 'in_transit' %}<span class="badge badge-info">In transit</span>
+  {% else %}<span class="badge badge-neutral">{{ status|replace('_', ' ')|capitalize }}</span>{% endif %}
+{% endmacro %}

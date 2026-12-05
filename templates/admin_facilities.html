@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Facilities{% endblock %}
+{% block content %}
+<header class="page-header"><div><h1>Facilities</h1>
+  <p class="muted">Healthcare facilities in the network.</p></div></header>
+
+<section class="panel">
+  <h2>All facilities</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Code</th><th>Name</th><th>Type</th><th>District</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for f in facilities %}
+        <tr>
+          <td>{{ f.code }}</td><td>{{ f.name }}</td>
+          <td>{{ facility_types[f.facility_type] }}</td><td>{{ f.district }}</td>
+          <td>{% if f.is_active %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge badge-neutral">Inactive</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel narrow">
+  <h2>Add facility</h2>
+  <form method="post" action="{{ url_for('admin.facilities') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="code">Code (e.g. FAC-D)</label>
+    <input id="code" name="code" type="text" maxlength="20" value="{{ form.get('code', '') }}" required>
+    {{ field_error(errors, 'code') }}
+    <label for="name">Name</label>
+    <input id="name" name="name" type="text" maxlength="120" value="{{ form.get('name', '') }}" required>
+    {{ field_error(errors, 'name') }}
+    <label for="facility_type">Type</label>
+    <select id="facility_type" name="facility_type" required>
+      {% for value, label in facility_types.items() %}
+      <option value="{{ value }}" {% if form.get('facility_type') == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    {{ field_error(errors, 'facility_type') }}
+    <label for="district">District</label>
+    <input id="district" name="district" type="text" maxlength="80" value="{{ form.get('district', '') }}" required>
+    {{ field_error(errors, 'district') }}
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Add facility</button></div>
+  </form>
+</section>
+{% endblock %}

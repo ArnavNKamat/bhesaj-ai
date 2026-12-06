@@ -25,12 +25,12 @@ def test_coordinator_dashboard_totals_match_database(login, db):
     expected_units = db.execute(
         "SELECT SUM(quantity_remaining) FROM inventory_batches WHERE expiry_date >= ?",
         (date.today().isoformat(),)).fetchone()[0]
-    assert stat(html, "stat-facilities") == 3
-    assert stat(html, "stat-medicines") == 11
+    assert stat(html, "stat-facilities") == 131
+    assert stat(html, "stat-medicines") == 15
     assert stat(html, "stat-units") == expected_units
     assert stat(html, "stat-low") > 0
     assert "Upcoming deliveries" in html
-    assert "Northwind Medical Supplies" in html
+    assert "Panaji Central Pharmacy (Demo)" in html
 
 
 def test_low_stock_contains_example_shortages(app, db):
@@ -39,9 +39,9 @@ def test_low_stock_contains_example_shortages(app, db):
         user = {"role": "supply_coordinator", "facility_id": None, "facility_name": None}
         data = get_dashboard_data(get_db(), user)
     low = {(i["medicine_name"], i["facility_name"]): i for i in data["low_stock"]}
-    # Medicine X at Facility A holds 5 units against a threshold of 30.
-    assert low[("Medicine X", "Riverside Community Health Centre")]["level"] == "critical"
-    assert ("Medicine Z", "Lakeshore Primary Health Centre") not in low  # 120 units is fine
+    # Paracetamol 500 mg at Panaji holds 8 units against a threshold of 300.
+    assert low[("Paracetamol 500 mg", "Panaji Central Health Centre")]["level"] == "critical"
+    assert ("Paracetamol 500 mg", "Bambolim Medical Institute Store") not in low  # 2100 units is fine
     # The most urgent item comes first.
     ratios = [i["units"] / i["low_stock_threshold"] for i in data["low_stock"]]
     assert ratios == sorted(ratios)
@@ -54,8 +54,8 @@ def test_manager_dashboard_is_scoped_to_own_facility(login, db):
     ).fetchone()[0]
     assert stat(html, "stat-facilities") == 1
     assert stat(html, "stat-units") == own_units
-    assert "Hillview District Hospital" not in html
-    assert "Riverside Community Health Centre" in html
+    assert "Margao District Health Centre" not in html
+    assert "Panaji Central Health Centre" in html
 
 
 def test_upcoming_deliveries_exclude_delivered_and_cancelled(app, db):

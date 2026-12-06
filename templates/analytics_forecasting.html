@@ -1,29 +1,42 @@
 {% extends "base.html" %}
-{% from "_macros.html" import confidence_badge %}
+{% from "_macros.html" import confidence_badge, risk_badge %}
 {% block title %}Demand Forecasting{% endblock %}
 {% block content %}
 <header class="page-header">
   <div>
-    <h1>Medicine demand forecasting</h1>
+    <h1>Demand Forecasting Workspace</h1>
     <p class="muted">{{ method_name }} · as of {{ today }}</p>
   </div>
-  <a class="btn btn-light" href="{{ url_for('analytics.index') }}">Intelligence overview</a>
+  <div class="header-actions">
+    <a class="btn btn-light" href="{{ url_for('analytics.stockout') }}">Stockout Intelligence</a>
+    <a class="btn btn-light" href="{{ url_for('analytics.expiry') }}">Expiry Intelligence</a>
+    <a class="btn btn-light" href="{{ url_for('analytics.index') }}">Intelligence Overview</a>
+  </div>
 </header>
 
 <div class="notice-banner">
-  <strong>Methodology:</strong> Weighted Moving Average across the three most recent complete
-  7-day periods ending yesterday: <code>(1×W1 + 2×W2 + 3×W3) / 6</code>, then divided by 7 for
-  estimated daily demand. Missing days are not silently treated as zero.
+  <strong>Forecast methodology:</strong> Weighted Moving Average across the three most recent complete
+  7-day periods ending yesterday: <code>(1xW1 + 2xW2 + 3xW3) / 6</code>, divided by 7 for daily demand.
+  Safety stock uses <code>Z = {{ z_score }} x daily std dev x sqrt({{ lead_time_days }})</code> as a planning assumption.
+  Missing consumption days are never silently treated as zero.
 </div>
 
-<form method="get" action="{{ url_for('analytics.forecasting') }}" class="panel filter-panel">
+<form method="get" action="{{ url_for('analytics.forecasting') }}" class="panel filter-panel" data-auto-filter>
   <div class="filter-grid">
     <div>
       <label for="forecast-search">Search</label>
       <input id="forecast-search" name="q" type="search"
              placeholder="Medicine or facility"
              value="{{ filters.q }}"
-             data-filter-input data-filter-tables="forecast-table">
+             data-debounce-search>
+    </div>
+    <div>
+      <label for="medicine_id">Chart medicine</label>
+      <select id="medicine_id" name="medicine_id">
+        {% for m in medicines %}
+        <option value="{{ m.id }}" {% if m.id == selected_medicine_id %}selected{% endif %}>{{ m.name }}</option>
+        {% endfor %}
+      </select>
     </div>
     {% if facilities %}
     <div>
@@ -47,62 +60,125 @@
     </div>
   </div>
   <div class="form-actions">
-    <button type="submit" class="btn btn-primary">Apply</button>
-    <a class="btn btn-light" href="{{ url_for('analytics.forecasting') }}">Clear</a>
+    <button type="submit" class="btn btn-primary btn-sm" data-hide-when-js>Apply</button>
+    <a class="btn btn-light btn-sm" href="{{ url_for('analytics.forecasting') }}" data-reset-filters>Reset filters</a>
   </div>
 </form>
 
-<section class="panel">
-  <h2>Forecasted demand ({{ forecasts|length }})</h2>
-  <div class="table-wrap">
-    <table id="forecast-table">
-      <thead>
-        <tr>
-          <th>Facility</th>
-          <th>Medicine</th>
-          <th>Weekly history (W1 / W2 / W3)</th>
-          <th>Trend</th>
-          <th class="num">Daily</th>
-          <th class="num">Weekly</th>
-          <th class="num">Monthly (30d)</th>
-          <th>Data quality</th>
-          <th>Explanation</th>
-        </tr>
-      </thead>
-      <tbody>
-      {% for fc in forecasts %}
-        <tr>
-          <td>{{ fc.facility_name }}</td>
-          <td>{{ fc.medicine_name }} <span class="muted small">({{ fc.unit }})</span></td>
-          <td class="small">
-            {% for w in fc.weeks %}
-              {% if w.is_complete %}{{ w.total }}{% else %}{{ w.observed_partial_total }}*{% endif %}{% if not loop.last %} / {% endif %}
-            {% endfor %}
-            <div class="muted small">{{ fc.recorded_days }}d · {{ fc.recorded_units }} units total</div>
-          </td>
-          <td>
-            <svg class="trend-svg" viewBox="0 0 116 32" role="img"
-                 aria-label="Weekly totals and forecast trend">
-              {% for bar in fc.trend_bars %}
-              <rect x="{{ bar.x }}" y="{{ bar.y }}" width="20" height="{{ bar.height }}" rx="2"
-                    class="{% if bar.is_forecast %}trend-bar-forecast{% else %}trend-bar{% endif %}">
-                <title>{{ bar.value }}</title>
-              </rect>
+<div id="auto-filter-results">
+  {% if chart_series %}
+  <script type="application/json" id="forecast-chart-data">{{ chart_series|tojson }}</script>
+  <section class="panel" aria-label="Demand forecast chart">
+    <div class="panel-header-row">
+      <div>
+        <h2>Historical consumption vs. forecast — {{ chart_series.medicine_name }}</h2>
+        <p class="muted small">Solid teal: observed daily consumption · Dashed amber: Weighted Moving Average forecast ({{ chart_series.forecast_daily }}/day) · Dashed red: safety stock reference</p>
+      </div>
+      {% if selected_projection %}
+      <div class="header-actions">
+        {{ risk_badge(selected_projection.risk_level) }}
+        {% set matched_fc = forecasts|selectattr('facility_id', 'equalto', selected_projection.facility_id)|selectattr('medicine_id', 'equalto', selected_projection.medicine_id)|first %}
+        {% if matched_fc %}{{ confidence_badge(matched_fc.confidence) }}{% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    {% if selected_projection %}
+    <div class="cards cards-4">
+      <div class="card stat">
+        <div class="stat-label">Usable stock ({{ selected_projection.facility_code }})</div>
+        <div class="stat-value stat-value-sm">{{ selected_projection.usable_stock }} {{ selected_projection.unit }}s</div>
+        <div class="stat-sub">Daily forecast: {{ "%.2f"|format(selected_projection.daily_demand) }}/day</div>
+      </div>
+      <div class="card stat {% if selected_projection.risk_level in ('CRITICAL', 'HIGH') %}stat-alert{% endif %}">
+        <div class="stat-label">Predicted stockout date</div>
+        <div class="stat-value stat-value-sm">{{ selected_projection.predicted_stockout_date or 'None in 60d' }}</div>
+        <div class="stat-sub">Days remaining: {% if selected_projection.days_remaining is not none %}{{ selected_projection.days_remaining }}d{% else %}&gt;60d{% endif %}</div>
+      </div>
+      <div class="card stat">
+        <div class="stat-label">Safety stock line</div>
+        <div class="stat-value stat-value-sm">{% if selected_projection.safety_stock is not none %}{{ "%.1f"|format(selected_projection.safety_stock) }} units{% else %}Unavailable{% endif %}</div>
+        <div class="stat-sub">Z={{ z_score }}, {{ lead_time_days }}d lead time</div>
+      </div>
+      <div class="card stat">
+        <div class="stat-label">Incoming delivery impact</div>
+        <div class="stat-value stat-value-sm">{{ selected_projection.incoming_deliveries|length }} scheduled</div>
+        <div class="stat-sub">{{ selected_projection.overdue_deliveries|length }} overdue/delayed excluded</div>
+      </div>
+    </div>
+    <p class="muted small">{{ selected_projection.explanation }}</p>
+    {% endif %}
+
+    <div class="chart-box">
+      <canvas id="chart-forecast-workspace" height="290" aria-label="Historical vs forecasted demand"></canvas>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="panel">
+    <div class="panel-header-row">
+      <h2>Facility &amp; medicine forecasts ({{ forecasts|length }})</h2>
+      <span class="muted small">Complete 7-day periods ending yesterday</span>
+    </div>
+    <div class="table-wrap">
+      <table id="forecast-table">
+        <thead>
+          <tr>
+            <th>Facility</th>
+            <th>Medicine</th>
+            <th>Weekly history (W1 / W2 / W3)</th>
+            <th>Trend</th>
+            <th class="num">Daily</th>
+            <th class="num">Weekly</th>
+            <th class="num">Safety stock</th>
+            <th class="num">Days left</th>
+            <th>Stockout date</th>
+            <th>Quality</th>
+            <th>Delivery impact &amp; explanation</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for fc in forecasts %}
+          {% set so = stockouts.get((fc.facility_id, fc.medicine_id)) %}
+          <tr>
+            <td>{{ fc.facility_name }}</td>
+            <td>{{ fc.medicine_name }} <span class="muted small">({{ fc.unit }})</span></td>
+            <td class="small">
+              {% for w in fc.weeks %}
+                {% if w.is_complete %}{{ w.total }}{% else %}{{ w.observed_partial_total }}*{% endif %}{% if not loop.last %} / {% endif %}
               {% endfor %}
-            </svg>
-          </td>
-          <td class="num">{{ "%.2f"|format(fc.daily_demand) }}</td>
-          <td class="num">{{ "%.2f"|format(fc.weekly_demand) }}</td>
-          <td class="num">{{ "%.1f"|format(fc.monthly_demand) }}</td>
-          <td>{{ confidence_badge(fc.confidence) }}</td>
-          <td class="small">{{ fc.explanation }}</td>
-        </tr>
-      {% else %}
-        <tr><td colspan="9" class="empty">No matching demand forecasts.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  <p class="muted small">* Incomplete 7-day period (excluded from weighted average). Green bar shows weighted weekly forecast.</p>
-</section>
+              <div class="muted small">{{ fc.recorded_days }}d · {{ fc.recorded_units }} units</div>
+            </td>
+            <td>
+              <svg class="trend-svg" viewBox="0 0 116 32" role="img" aria-label="Weekly trend">
+                {% for bar in fc.trend_bars %}
+                <rect x="{{ bar.x }}" y="{{ bar.y }}" width="20" height="{{ bar.height }}" rx="2"
+                      class="{% if bar.is_forecast %}trend-bar-forecast{% else %}trend-bar{% endif %}">
+                  <title>{{ bar.value }}</title>
+                </rect>
+                {% endfor %}
+              </svg>
+            </td>
+            <td class="num">{{ "%.2f"|format(fc.daily_demand) }}</td>
+            <td class="num">{{ "%.2f"|format(fc.weekly_demand) }}</td>
+            <td class="num">{% if so and so.safety_stock is not none %}{{ "%.1f"|format(so.safety_stock) }}{% else %}—{% endif %}</td>
+            <td class="num">{% if so and so.days_remaining is not none %}{{ so.days_remaining }}d{% elif so and so.risk_level == 'SAFE' %}&gt;60d{% else %}—{% endif %}</td>
+            <td>{{ so.predicted_stockout_date if so and so.predicted_stockout_date else '—' }}</td>
+            <td>{{ confidence_badge(fc.confidence) }}</td>
+            <td class="small">
+              <div>{{ fc.explanation }}</div>
+              {% if so and (so.incoming_deliveries or so.overdue_deliveries) %}
+              <div class="muted small">{{ so.explanation }}</div>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="11" class="empty">No matching demand forecasts.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted small">* Incomplete 7-day period (excluded from weighted average). Teal bar shows weighted weekly forecast.</p>
+  </section>
+</div>
 {% endblock %}

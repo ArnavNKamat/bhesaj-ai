@@ -28,8 +28,8 @@ def inv_stat(html, stat_id):
 
 def test_inventory_dashboard_kpis_and_expired_exclusion(login, db):
     html = login("coordinator").get("/inventory/").get_data(as_text=True)
-    assert inv_stat(html, "inv-stat-medicines") == 11
-    assert inv_stat(html, "inv-stat-expiring") >= 3
+    assert inv_stat(html, "inv-stat-medicines") == 15
+    assert inv_stat(html, "inv-stat-expiring") >= 4
     assert inv_stat(html, "inv-stat-expired") == 0
 
     # Mark one seeded batch expired; usable units drop and expired KPI increments.
@@ -53,22 +53,22 @@ def test_inventory_search_and_multi_filters(login, db):
     client = login("coordinator")
 
     # Search by medicine name / batch number
-    by_batch = client.get("/inventory/?q=LOT-A001-01").get_data(as_text=True)
-    assert "LOT-A001-01" in by_batch
-    assert "LOT-C011-01" not in by_batch
+    by_batch = client.get("/inventory/?q=GOA-PNJ-0101").get_data(as_text=True)
+    assert "GOA-PNJ-0101" in by_batch
+    assert "GOA-MRG-0201" not in by_batch
 
     # Filter by category
     by_cat = client.get("/inventory/?category=Antibiotic").get_data(as_text=True)
-    assert "Amoxicillin 500mg" in by_cat
-    assert "Paracetamol 500mg" not in by_cat
+    assert "Amoxicillin 500 mg" in by_cat
+    assert "Paracetamol 500 mg" not in by_cat
 
     # Filter by expiry status = expiring
     by_exp = client.get("/inventory/?expiry_status=expiring").get_data(as_text=True)
     assert "Expiring soon" in by_exp
 
-    # Filter by stock status = critical (Medicine X at Facility A: 5 vs threshold 30)
+    # Filter by stock status = critical (Paracetamol 500 mg at Panaji: 8 vs threshold 300)
     by_stock = client.get("/inventory/?stock_status=critical").get_data(as_text=True)
-    assert "Medicine X" in by_stock
+    assert "Paracetamol 500 mg" in by_stock
 
     # Invalid filters rejected with 400
     assert client.get("/inventory/?category=NoSuchCategory").status_code == 400
@@ -327,9 +327,9 @@ def test_fefo_consumption_across_multiple_batches_and_skips_expired(login, db):
 
 
 def test_insufficient_stock_rolls_back_completely(login, db):
-    # Medicine X at Facility A has 5 usable units across its batches.
+    # Paracetamol 500 mg at Panaji has 8 usable units across its batches.
     manager = login("manager.a")
-    med_id = db.execute("SELECT id FROM medicines WHERE name = 'Medicine X'").fetchone()[0]
+    med_id = db.execute("SELECT id FROM medicines WHERE name = 'Paracetamol 500 mg'").fetchone()[0]
     before_batches = [
         dict(r) for r in db.execute(
             "SELECT id, quantity_remaining FROM inventory_batches"
@@ -343,10 +343,10 @@ def test_insufficient_stock_rolls_back_completely(login, db):
     ).fetchone()[0]
     before_tx = db.execute("SELECT COUNT(*) FROM inventory_transactions").fetchone()[0]
 
-    # Request 6 units (> 5 available): must fail cleanly with zero partial changes.
+    # Request 9 units (> 8 available): must fail cleanly with zero partial changes.
     res = manager.post("/inventory/consume", data={
         "medicine_id": str(med_id),
-        "quantity": "6",
+        "quantity": "9",
         "consumption_date": TODAY,
     })
     assert res.status_code == 400
@@ -482,10 +482,17 @@ def test_receive_delivery_into_existing_batch_and_cancelled_rejection(login, db)
     assert after["quantity_received"] == existing["quantity_received"] + 40
     assert after["quantity_remaining"] == existing["quantity_remaining"] + 40
 
-    # Cancel another incoming delivery for Facility A, then verify it cannot be received.
+    # Schedule another incoming delivery for Facility 1, then cancel it and verify receipt fails.
+    manager.post("/inventory/deliveries/new", data={
+        "medicine_id": "1",
+        "supplier_name": "Panaji Central Pharmacy (Demo)",
+        "quantity": "50",
+        "expected_date": FUTURE_SOON,
+        "status": "scheduled",
+    })
     other = db.execute(
         "SELECT id FROM deliveries WHERE facility_id = 1"
-        " AND status IN ('scheduled', 'in_transit', 'delayed') LIMIT 1"
+        " AND status IN ('scheduled', 'in_transit', 'delayed') ORDER BY id DESC LIMIT 1"
     ).fetchone()
     cancel = manager.post(f"/inventory/deliveries/{other['id']}/status", data={
         "status": "cancelled",
@@ -541,7 +548,7 @@ def test_facility_manager_isolated_to_own_facility(login, db):
         "SELECT id FROM inventory_batches WHERE facility_id = 2 LIMIT 1"
     ).fetchone()[0]
     fac_b_delivery = db.execute(
-        "SELECT id FROM deliveries WHERE facility_id = 2 AND status != 'delivered' LIMIT 1"
+        "SELECT id FROM deliveries WHERE facility_id != 1 AND status != 'delivered' LIMIT 1"
     ).fetchone()[0]
 
     # Cannot view or mutate Facility B via URL/POST

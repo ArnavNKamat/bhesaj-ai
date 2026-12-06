@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Managers &amp; Access{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Health Centre &amp; Pharmacy Managers</h1>
+    <p class="muted">Create manager accounts for any Goa health centre or pharmacy, reassign locations, and control sign-in access.</p>
+  </div>
+  <span class="region-pill">{% if g.user['role'] == ROLE_ADMIN %}Administration{% else %}Network Coordinator{% endif %}</span>
+</header>
+
+<section class="panel">
+  <h2>Active &amp; suspended manager accounts ({{ managers|length }})</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Full name &amp; location assignment</th>
+          <th>Type</th>
+          <th>Status</th>
+          <th>Access &amp; password</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for u in managers %}
+        <tr>
+          <td>
+            <strong>{{ u.username }}</strong>
+            <div class="muted small">{{ u.facility_code or '—' }} · {{ u.facility_town or u.facility_district or '' }}</div>
+          </td>
+          <td>
+            <form method="post" action="{{ url_for('managers.update_manager', user_id=u.id) }}" class="manager-inline-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="text" name="full_name" value="{{ u.full_name }}" maxlength="100" aria-label="Full name for {{ u.username }}" required>
+              <select name="facility_id" aria-label="Assigned location for {{ u.username }}" required>
+                <optgroup label="Goa Pharmacies ({{ pharmacies|length }})">
+                  {% for f in pharmacies %}
+                  <option value="{{ f.id }}" {% if u.facility_id == f.id %}selected{% endif %}>{{ f.name }} ({{ f.town or f.district }})</option>
+                  {% endfor %}
+                </optgroup>
+                <optgroup label="Health Centres &amp; Hospitals ({{ centres|length }})">
+                  {% for f in centres %}
+                  <option value="{{ f.id }}" {% if u.facility_id == f.id %}selected{% endif %}>{{ f.name }} ({{ f.town or f.district }})</option>
+                  {% endfor %}
+                </optgroup>
+              </select>
+              <button type="submit" class="btn btn-light btn-sm">Save</button>
+            </form>
+          </td>
+          <td>
+            {% if u.facility_type == 'pharmacy' %}
+              <span class="badge badge-info">Pharmacy</span>
+            {% elif u.facility_type %}
+              <span class="badge badge-neutral">{{ facility_types.get(u.facility_type, u.facility_type) }}</span>
+            {% else %}
+              —
+            {% endif %}
+          </td>
+          <td>
+            {% if u.is_active %}
+              <span class="badge badge-ok">Active</span>
+            {% else %}
+              <span class="badge badge-neutral">Suspended</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="manager-actions-stack">
+              <form method="post" action="{{ url_for('managers.toggle_access', user_id=u.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-light btn-sm">
+                  {% if u.is_active %}Revoke access{% else %}Enable access{% endif %}
+                </button>
+              </form>
+              <form method="post" action="{{ url_for('managers.reset_password', user_id=u.id) }}" class="manager-inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="password" name="password" minlength="8" maxlength="128" placeholder="New password (8+)" aria-label="New password for {{ u.username }}" required>
+                <button type="submit" class="btn btn-light btn-sm">Reset</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="empty">No manager accounts have been created yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel narrow">
+  <h2>Add health centre or pharmacy manager</h2>
+  <p class="muted small">The new manager can immediately sign in at <code>/login</code> using these credentials to manage their assigned facility or pharmacy.</p>
+  <form method="post" action="{{ url_for('managers.index') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="mgr-username">Username</label>
+    <input id="mgr-username" name="username" type="text" maxlength="50" autocomplete="off"
+           placeholder="e.g. mgr.universal" value="{{ form.get('username', '') }}" required>
+    {{ field_error(errors, 'username') }}
+
+    <label for="mgr-full-name">Full name</label>
+    <input id="mgr-full-name" name="full_name" type="text" maxlength="100"
+           placeholder="e.g. Rohan Prabhudesai" value="{{ form.get('full_name', '') }}" required>
+    {{ field_error(errors, 'full_name') }}
+
+    <label for="mgr-password">Sign-in password (min. 8 characters)</label>
+    <div class="password-row">
+      <input id="mgr-password" name="password" type="password" maxlength="128"
+             autocomplete="new-password" required>
+      <button type="button" class="btn btn-light btn-sm" data-toggle-password="mgr-password">Show</button>
+    </div>
+    {{ field_error(errors, 'password') }}
+
+    <label for="mgr-facility-id">Assigned Health Centre or Pharmacy</label>
+    <select id="mgr-facility-id" name="facility_id" required>
+      <option value="">Select a health centre or pharmacy...</option>
+      <optgroup label="Goa Pharmacies ({{ pharmacies|length }})">
+        {% for f in pharmacies %}
+        <option value="{{ f.id }}" {% if form.get('facility_id') == f.id|string %}selected{% endif %}>{{ f.name }} — {{ f.town or f.district }} ({% if f.is_24_hours %}Open 24h{% else %}{{ "%02d:00"|format(f.open_hour) }}–{{ "%02d:00"|format(f.close_hour) }}{% endif %})</option>
+        {% endfor %}
+      </optgroup>
+      <optgroup label="Health Centres &amp; Hospitals ({{ centres|length }})">
+        {% for f in centres %}
+        <option value="{{ f.id }}" {% if form.get('facility_id') == f.id|string %}selected{% endif %}>{{ f.name }} — {{ f.town or f.district }}</option>
+        {% endfor %}
+      </optgroup>
+    </select>
+    {{ field_error(errors, 'facility_id') }}
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Create manager account</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

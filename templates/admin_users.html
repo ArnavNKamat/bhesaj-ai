@@ -2,11 +2,19 @@
 {% from "_macros.html" import field_error %}
 {% block title %}Users{% endblock %}
 {% block content %}
-<header class="page-header"><div><h1>Users</h1>
-  <p class="muted">Create accounts and assign roles.</p></div></header>
+<header class="page-header">
+  <div>
+    <h1>User Management</h1>
+    <p class="muted">Create accounts and assign facility, pharmacy, or network-wide roles.</p>
+  </div>
+  <div class="header-actions">
+    <span class="region-pill">Administration</span>
+    <a class="btn btn-light btn-sm" href="{{ url_for('managers.index') }}">Manage managers &amp; access</a>
+  </div>
+</header>
 
 <section class="panel">
-  <h2>Accounts</h2>
+  <h2>Accounts ({{ users|length }})</h2>
   <div class="table-wrap">
     <table>
       <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Facility</th><th>Status</th></tr></thead>
@@ -36,8 +44,11 @@
            value="{{ form.get('full_name', '') }}" required>
     {{ field_error(errors, 'full_name') }}
     <label for="password">Password (min. 8 characters)</label>
-    <input id="password" name="password" type="password" maxlength="128"
-           autocomplete="new-password" required>
+    <div class="password-row">
+      <input id="password" name="password" type="password" maxlength="128"
+             autocomplete="new-password" required>
+      <button type="button" class="btn btn-light btn-sm" data-toggle-password="password">Show</button>
+    </div>
     {{ field_error(errors, 'password') }}
     <label for="role">Role</label>
     <select id="role" name="role" required>
@@ -46,12 +57,19 @@
       {% endfor %}
     </select>
     {{ field_error(errors, 'role') }}
-    <label for="facility_id">Facility <span class="muted small">(Facility Managers only)</span></label>
+    <label for="facility_id">Facility or Pharmacy <span class="muted small">(Facility / Pharmacy Managers only)</span></label>
     <select id="facility_id" name="facility_id">
       <option value="">— none —</option>
-      {% for f in facilities %}
-      <option value="{{ f.id }}" {% if form.get('facility_id') == f.id|string %}selected{% endif %}>{{ f.name }}</option>
-      {% endfor %}
+      <optgroup label="Goa Pharmacies ({{ pharmacies|length }})">
+        {% for f in pharmacies %}
+        <option value="{{ f.id }}" {% if form.get('facility_id') == f.id|string %}selected{% endif %}>{{ f.name }} ({{ f.town or f.district }})</option>
+        {% endfor %}
+      </optgroup>
+      <optgroup label="Health Centres &amp; Hospitals ({{ centres|length }})">
+        {% for f in centres %}
+        <option value="{{ f.id }}" {% if form.get('facility_id') == f.id|string %}selected{% endif %}>{{ f.name }} ({{ f.town or f.district }})</option>
+        {% endfor %}
+      </optgroup>
     </select>
     {{ field_error(errors, 'facility_id') }}
     <div class="form-actions"><button type="submit" class="btn btn-primary">Create user</button></div>

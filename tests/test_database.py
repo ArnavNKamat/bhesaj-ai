@@ -77,9 +77,9 @@ def test_seed_volume(db):
 
 def test_required_example_quantities(db):
     expected = {
-        "Medicine X": {"FAC-A": 5, "FAC-B": 100, "FAC-C": 20},
-        "Medicine Y": {"FAC-A": 80, "FAC-B": 10, "FAC-C": 15},
-        "Medicine Z": {"FAC-A": 20, "FAC-B": 15, "FAC-C": 120},
+        "Paracetamol 500 mg": {"FAC-PNJ": 8, "FAC-BMB": 2100, "FAC-MRG": 1750},
+        "Amoxicillin 500 mg": {"FAC-PNJ": 680, "FAC-BMB": 1050, "FAC-MRG": 36},
+        "Azithromycin 500 mg": {"FAC-PNJ": 320, "FAC-BMB": 620, "FAC-PND": 280},
     }
     for medicine, per_facility in expected.items():
         for facility_code, units in per_facility.items():

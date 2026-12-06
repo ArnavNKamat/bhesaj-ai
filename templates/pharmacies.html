@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+{% block title %}Goa Pharmacies &amp; Medicine Stock{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Goa Pharmacies Directory &amp; Stock Needs</h1>
+    <p class="muted">
+      All {{ kpis.total_pharmacies }} registered pharmacies across Goa · live availability at {{ effective_time }} ·
+      <a class="link-action" href="{{ url_for('facilities.index', facility_type='pharmacy') }}">Open on Goa Map</a>
+    </p>
+  </div>
+  <div class="header-actions">
+    <a class="btn btn-light btn-sm" href="#pharmacy-contact-section">Contact a pharmacy</a>
+    {% if g.user['role'] == ROLE_ADMIN %}
+    <a class="btn btn-primary btn-sm" href="{{ url_for('admin.facilities') }}">Add pharmacy</a>
+    {% endif %}
+  </div>
+</header>
+
+<section class="cards cards-4" aria-label="Goa pharmacy summary">
+  <div class="card stat">
+    <div class="stat-label">Goa pharmacies</div>
+    <div class="stat-value" id="phm-stat-total">{{ kpis.total_pharmacies }}</div>
+    <div class="stat-sub">Directory listings loaded</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Open now</div>
+    <div class="stat-value" id="phm-stat-open">{{ kpis.open_now }}</div>
+    <div class="stat-sub">{{ kpis.open_24h }} Open 24h · {{ kpis.closed_now }} Closed</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Open 24 hours</div>
+    <div class="stat-value" id="phm-stat-24h">{{ kpis.open_24h }}</div>
+    <div class="stat-sub">Available all night</div>
+  </div>
+  <div class="card stat {% if kpis.needing_restock %}stat-warn{% endif %}">
+    <div class="stat-label">Needing medicines</div>
+    <div class="stat-value" id="phm-stat-needs">{{ kpis.needing_restock }}</div>
+    <div class="stat-sub">With out-of-stock or low items</div>
+  </div>
+</section>
+
+<section class="panel filter-panel" aria-label="Search Goa pharmacies and medicines">
+  <form method="get" action="{{ url_for('pharmacies.index') }}" class="filter-grid">
+    <div>
+      <label for="phm-q">Search pharmacy, street, town or phone</label>
+      <input id="phm-q" name="q" type="search" value="{{ search }}" placeholder="e.g. Hindu Pharmacy, Mapusa, 0832">
+    </div>
+    <div>
+      <label for="phm-district">District</label>
+      <select id="phm-district" name="district">
+        <option value="" {% if not selected_district %}selected{% endif %}>All Goa</option>
+        <option value="North Goa" {% if selected_district == 'North Goa' %}selected{% endif %}>North Goa</option>
+        <option value="South Goa" {% if selected_district == 'South Goa' %}selected{% endif %}>South Goa</option>
+      </select>
+    </div>
+    <div>
+      <label for="phm-town">Town / Locality</label>
+      <select id="phm-town" name="town">
+        <option value="">All towns ({{ towns|length }})</option>
+        {% for t in towns %}
+        <option value="{{ t }}" {% if selected_town == t %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="phm-availability">Hours</label>
+      <select id="phm-availability" name="availability">
+        <option value="" {% if not selected_availability %}selected{% endif %}>Open &amp; Closed</option>
+        <option value="open" {% if selected_availability == 'open' %}selected{% endif %}>Open now</option>
+        <option value="24h" {% if selected_availability == '24h' %}selected{% endif %}>Open 24h</option>
+        <option value="closed" {% if selected_availability == 'closed' %}selected{% endif %}>Closed now</option>
+      </select>
+    </div>
+    <div>
+      <label for="phm-at-hour">Shift preview</label>
+      <select id="phm-at-hour" name="at_hour">
+        <option value="" {% if not selected_at_hour %}selected{% endif %}>Live ({{ effective_time }})</option>
+        <option value="11" {% if selected_at_hour == '11' %}selected{% endif %}>Daytime (11:00)</option>
+        <option value="23" {% if selected_at_hour == '23' %}selected{% endif %}>Night (23:00 · 24h only)</option>
+      </select>
+    </div>
+    <div>
+      <label for="phm-med">Medicine check</label>
+      <select id="phm-med" name="medicine_id">
+        <option value="">Any medicine</option>
+        {% for m in medicines %}
+        <option value="{{ m.id }}" {% if selected_medicine_id == m.id %}selected{% endif %}>{{ m.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="phm-stock-state">Stock status</label>
+      <select id="phm-stock-state" name="stock_state">
+        <option value="" {% if not selected_stock_state %}selected{% endif %}>All states</option>
+        <option value="has" {% if selected_stock_state == 'has' %}selected{% endif %}>Has selected medicine</option>
+        <option value="needs" {% if selected_stock_state == 'needs' %}selected{% endif %}>Needs medicine (Out / Low)</option>
+        <option value="low" {% if selected_stock_state == 'low' %}selected{% endif %}>Low stock restock needed</option>
+      </select>
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Filter</button>
+      <a class="btn btn-light" href="{{ url_for('pharmacies.index') }}">Reset</a>
+    </div>
+  </form>
+</section>
+
+<section class="panel" aria-label="Pharmacies list">
+  <div class="panel-header-row">
+    <h2>Showing {{ pharmacies|length }} of {{ total_filtered }} matching Goa pharmacies</h2>
+    <span class="muted small">Page {{ page }} of {{ total_pages }} · as of {{ today }}</span>
+  </div>
+
+  {% if pharmacies %}
+  <div class="pharmacy-directory-grid">
+    {% for p in pharmacies %}
+    <article class="facility-card">
+      {% if p.image_url %}
+      <img class="facility-card-photo" src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">
+      {% endif %}
+      <div class="facility-card-top">
+        <div>
+          <a class="facility-card-title" href="{{ url_for('facilities.detail', facility_id=p.facility_id) }}">{{ p.name }}</a>
+          <div class="muted small">{{ p.code }} · {{ p.town }}, {{ p.district }} · {{ p.hours_display }}</div>
+          {% if p.address %}<div class="muted small">{{ p.address }}</div>{% endif %}
+        </div>
+        <div class="badge-row">
+          <span class="badge {% if p.open_status == 'open_24h' %}badge-ok{% elif p.open_status == 'open' %}badge-info{% else %}badge-neutral{% endif %}">{{ p.open_status_label }}</span>
+        </div>
+      </div>
+
+      <div class="pharmacy-contact-bar">
+        {% if p.phone %}
+        <a class="btn btn-light btn-sm" href="tel:{{ p.phone|replace(' ', '') }}">Call {{ p.phone }}</a>
+        {% endif %}
+        {% if p.email %}
+        <a class="btn btn-light btn-sm" href="mailto:{{ p.email }}?subject={{ ('Medicine Inquiry — ' ~ p.name)|urlencode }}">Email</a>
+        {% endif %}
+        <button type="button"
+                class="btn btn-primary btn-sm"
+                data-pick-pharmacy="{{ p.facility_id }}"
+                data-pick-pharmacy-name="{{ p.name }}">Message</button>
+      </div>
+
+      <div class="stocked-meds-summary">
+        <div class="small"><strong>Available medicines ({{ p.medicines_stocked }} / 15):</strong></div>
+        <div class="stocked-med-pills">
+          {% for sm in p.stocked_medicines[:5] %}
+          <span class="stocked-med-pill{% if sm.level != 'ok' %} is-low{% endif %}">{{ sm.medicine_name }}: {{ sm.units }} {{ sm.unit }}s</span>
+          {% endfor %}
+          {% if p.stocked_medicines|length > 5 %}
+          <span class="stocked-med-pill">+{{ p.stocked_medicines|length - 5 }} more</span>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if p.missing_medicines or p.low_stock_medicines %}
+      <div class="missing-meds-box">
+        <div class="small muted"><strong>Needs / Missing ({{ p.missing_medicines|length }} out, {{ p.low_stock_medicines|length }} low):</strong></div>
+        <div class="missing-med-pills">
+          {% for mname in p.missing_medicines[:4] %}
+          <span class="missing-med-pill">Out: {{ mname }}</span>
+          {% endfor %}
+          {% for lm in p.low_stock_medicines[:2] %}
+          <span class="missing-med-pill">Low: {{ lm.medicine_name }} ({{ lm.units }}/{{ lm.threshold }})</span>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="form-actions">
+        <a class="link-action small" href="{{ url_for('facilities.detail', facility_id=p.facility_id) }}">Full medicine &amp; contact details</a>
+        <a class="link-action small" href="{{ url_for('facilities.index', facility_type='pharmacy', q=p.code) }}">Show on Goa map</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  {% if total_pages > 1 %}
+  <nav class="pagination" aria-label="Pharmacies pagination">
+    <span class="muted small">Page {{ page }} of {{ total_pages }} ({{ total_filtered }} pharmacies)</span>
+    <div class="pagination-links">
+      {% if page > 1 %}
+      <a class="btn btn-light btn-sm"
+         href="{{ url_for('pharmacies.index', q=search, district=selected_district, town=selected_town, availability=selected_availability, at_hour=selected_at_hour, medicine_id=selected_medicine_id or '', stock_state=selected_stock_state, page=page-1) }}">Previous</a>
+      {% endif %}
+      {% if page < total_pages %}
+      <a class="btn btn-light btn-sm"
+         href="{{ url_for('pharmacies.index', q=search, district=selected_district, town=selected_town, availability=selected_availability, at_hour=selected_at_hour, medicine_id=selected_medicine_id or '', stock_state=selected_stock_state, page=page+1) }}">Next</a>
+      {% endif %}
+    </div>
+  </nav>
+  {% endif %}
+  {% else %}
+  <p class="empty">No Goa pharmacies matched your current filters. Reset filters to view all {{ kpis.total_pharmacies }} pharmacies.</p>
+  {% endif %}
+</section>
+
+<section class="panel" id="pharmacy-contact-section" aria-label="Contact a Goa pharmacy">
+  <div class="contact-panel-grid">
+    <div>
+      <h2>Contact pharmacy directly (Phone / Email / Message)</h2>
+      <p class="muted small">Choose any Goa pharmacy and medicine to send a stock inquiry or dispatch coordination message.</p>
+      <form id="pharmacy-contact-form" class="map-request-form" data-contact-endpoint="/facilities/api/contact/__ID__">
+        <label for="contact-facility-id">Pharmacy</label>
+        <select id="contact-facility-id" required>
+          {% for p in all_pharmacies %}
+          <option value="{{ p.facility_id }}" data-phone="{{ p.phone }}" data-email="{{ p.email }}">{{ p.name }} ({{ p.town }} · {{ p.phone }})</option>
+          {% endfor %}
+        </select>
+
+        <div class="filter-grid">
+          <div>
+            <label for="contact-method">Preferred channel</label>
+            <select id="contact-method">
+              <option value="email">Email</option>
+              <option value="phone">Phone follow-up</option>
+              <option value="message">In-app dispatch message</option>
+            </select>
+          </div>
+          <div>
+            <label for="contact-medicine-id">Medicine (optional)</label>
+            <select id="contact-medicine-id">
+              <option value="">General inquiry</option>
+              {% for m in medicines %}
+              <option value="{{ m.id }}">{{ m.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <label for="contact-subject">Subject</label>
+        <input id="contact-subject" type="text" maxlength="160" placeholder="e.g. Urgent stock check / replenishment inquiry" required>
+
+        <label for="contact-message">Message</label>
+        <textarea id="contact-message" rows="3" maxlength="1000" placeholder="Write quantity needed, pickup timing, or follow-up instructions..." required></textarea>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Send &amp; log contact inquiry</button>
+          <a id="contact-direct-tel" class="btn btn-light btn-sm" href="tel:{{ all_pharmacies[0].phone|replace(' ', '') if all_pharmacies else '' }}">Call</a>
+          <a id="contact-direct-mailto" class="btn btn-light btn-sm" href="mailto:{{ all_pharmacies[0].email if all_pharmacies else '' }}">Open email app</a>
+        </div>
+        <div id="pharmacy-contact-feedback" hidden></div>
+      </form>
+    </div>
+
+    <div>
+      <h2>Recent pharmacy communications ({{ inquiries|length }})</h2>
+      <div class="table-wrap">
+        <table id="pharmacy-inquiries-table">
+          <thead>
+            <tr>
+              <th>Pharmacy</th>
+              <th>Channel</th>
+              <th>Subject &amp; detail</th>
+              <th>Logged</th>
+            </tr>
+          </thead>
+          <tbody id="pharmacy-inquiries-tbody">
+            {% for inq in inquiries %}
+            <tr>
+              <td>
+                <strong>{{ inq.facility_name }}</strong>
+                <div class="muted small">{{ inq.sender_name }}</div>
+              </td>
+              <td><span class="badge badge-info">{{ inq.contact_method }}</span></td>
+              <td class="small">
+                <strong>{{ inq.subject }}</strong>
+                {% if inq.medicine_name %}<div class="muted small">Medicine: {{ inq.medicine_name }}</div>{% endif %}
+                <div>{{ inq.message }}</div>
+              </td>
+              <td class="small">{{ inq.created_at }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="empty">No contact inquiries sent yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts_extra %}
+<script src="{{ url_for('static', filename='js/pharmacies.js', v='20261206c') }}" defer></script>
+{% endblock %}

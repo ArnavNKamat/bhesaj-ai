@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Supply Chain Reports</h1>
+    <p class="muted">Backend-calculated operational reports with role-scoped CSV export · as of {{ report.today }}</p>
+  </div>
+  <div id="reports-export-sync" data-auto-filter-sync>
+    <a class="btn btn-primary"
+       href="{{ url_for('reports.export_csv', report_type=report.type, facility_id=selected_facility_id or '') }}">
+      Export CSV
+    </a>
+  </div>
+</header>
+
+<div id="reports-tabs-sync" class="tabs" role="tablist" aria-label="Report types" data-auto-filter-sync>
+  {% for key, meta in report_meta.items() %}
+  <a class="tab-link {% if report.type == key %}active{% endif %}"
+     href="{{ url_for('reports.index', type=key, facility_id=selected_facility_id or '') }}">{{ meta.title }}</a>
+  {% endfor %}
+</div>
+
+{% if facilities %}
+<form method="get" action="{{ url_for('reports.index') }}" class="panel filter-panel" data-auto-filter>
+  <input type="hidden" name="type" value="{{ report.type }}">
+  <div class="filter-grid">
+    <div>
+      <label for="facility_id">Filter by facility</label>
+      <select id="facility_id" name="facility_id">
+        <option value="">All Goa facilities</option>
+        {% for f in facilities %}
+        <option value="{{ f.id }}" {% if f.id == selected_facility_id %}selected{% endif %}>{{ f.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary btn-sm" data-hide-when-js>Apply filter</button>
+    <a class="btn btn-light btn-sm" href="{{ url_for('reports.index', type=report.type) }}" data-reset-filters>Reset filters</a>
+  </div>
+</form>
+{% endif %}
+
+<div id="auto-filter-results">
+  <section class="panel">
+    <div class="panel-header-row">
+      <div>
+        <h2>{{ report.title }}</h2>
+        <p class="muted small">{{ report.description }}</p>
+      </div>
+      <span class="muted small">{{ report.rows|length }} row(s)</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            {% for col in report.columns %}<th>{{ col }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+        {% for row in report.rows %}
+          <tr>
+            {% for cell in row %}<td>{{ cell }}</td>{% endfor %}
+          </tr>
+        {% else %}
+          <tr><td colspan="{{ report.columns|length }}" class="empty">No records available for this report.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

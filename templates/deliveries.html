@@ -4,7 +4,7 @@
 {% block content %}
 <header class="page-header">
   <div>
-    <h1>Incoming deliveries</h1>
+    <h1>Incoming Deliveries</h1>
     <p class="muted">
       {% if g.user['facility_id'] %}{{ g.user['facility_name'] }}{% else %}Network-wide shipments{% endif %}.
       Pending deliveries are not counted as available stock until received.
@@ -15,14 +15,14 @@
   {% endif %}
 </header>
 
-<form method="get" action="{{ url_for('deliveries.index') }}" class="panel filter-panel">
+<form method="get" action="{{ url_for('deliveries.index') }}" class="panel filter-panel" data-auto-filter>
   <div class="filter-grid">
     <div>
       <label for="delivery-search">Search</label>
       <input id="delivery-search" name="q" type="search"
              placeholder="Medicine, supplier, facility or batch"
              value="{{ filters.q }}"
-             data-filter-input data-filter-tables="deliveries-table">
+             data-debounce-search>
     </div>
     {% if facilities %}
     <div>
@@ -46,54 +46,59 @@
     </div>
   </div>
   <div class="form-actions">
-    <button type="submit" class="btn btn-primary">Apply filters</button>
-    <a class="btn btn-light" href="{{ url_for('deliveries.index') }}">Clear</a>
+    <button type="submit" class="btn btn-primary btn-sm" data-hide-when-js>Apply filters</button>
+    <a class="btn btn-light btn-sm" href="{{ url_for('deliveries.index') }}" data-reset-filters>Reset filters</a>
   </div>
 </form>
 
-<section class="panel">
-  <h2>Shipments</h2>
-  <div class="table-wrap">
-    <table id="deliveries-table">
-      <thead>
-        <tr>
-          <th>Expected</th>
-          <th>Facility</th>
-          <th>Medicine</th>
-          <th>Supplier</th>
-          <th class="num">Expected qty</th>
-          <th class="num">Received qty</th>
-          <th>Batch</th>
-          <th>Status</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-      {% for d in deliveries %}
-        <tr>
-          <td>{{ d.expected_date }}</td>
-          <td>{{ d.facility_name }}</td>
-          <td>{{ d.medicine_name }}</td>
-          <td>{{ d.supplier_name }}</td>
-          <td class="num">{{ d.quantity }} {{ d.unit }}s</td>
-          <td class="num">{% if d.received_quantity is not none %}{{ d.received_quantity }}{% else %}—{% endif %}</td>
-          <td>
-            {% if d.batch_id %}
-              <a href="{{ url_for('inventory.batch_detail', batch_id=d.batch_id) }}">{{ d.batch_number }}</a>
-            {% else %}—{% endif %}
-          </td>
-          <td>{{ delivery_badge(d.status) }}</td>
-          <td>
-            <a class="link-action" href="{{ url_for('deliveries.detail', delivery_id=d.id) }}">
-              {% if can_manage and d.status in ('scheduled', 'in_transit', 'delayed') %}Receive / Manage{% else %}View{% endif %}
-            </a>
-          </td>
-        </tr>
-      {% else %}
-        <tr><td colspan="9" class="empty">No matching deliveries.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
+<div id="auto-filter-results">
+  <section class="panel">
+    <div class="panel-header-row">
+      <h2>Shipments ({{ deliveries|length }})</h2>
+      <a class="link-action small" href="{{ url_for('workspace.procurement') }}">Procurement Planning</a>
+    </div>
+    <div class="table-wrap">
+      <table id="deliveries-table">
+        <thead>
+          <tr>
+            <th>Expected</th>
+            <th>Facility</th>
+            <th>Medicine</th>
+            <th>Supplier</th>
+            <th class="num">Expected qty</th>
+            <th class="num">Received qty</th>
+            <th>Batch</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for d in deliveries %}
+          <tr>
+            <td>{{ d.expected_date }}</td>
+            <td>{{ d.facility_name }}</td>
+            <td>{{ d.medicine_name }}</td>
+            <td>{{ d.supplier_name }}</td>
+            <td class="num">{{ d.quantity }} {{ d.unit }}s</td>
+            <td class="num">{% if d.received_quantity is not none %}{{ d.received_quantity }}{% else %}—{% endif %}</td>
+            <td>
+              {% if d.batch_id %}
+                <a class="link-action" href="{{ url_for('inventory.batch_detail', batch_id=d.batch_id) }}">{{ d.batch_number }}</a>
+              {% else %}—{% endif %}
+            </td>
+            <td>{{ delivery_badge(d.status) }}</td>
+            <td>
+              <a class="link-action" href="{{ url_for('deliveries.detail', delivery_id=d.id) }}">
+                {% if can_manage and d.status in ('scheduled', 'in_transit', 'delayed') %}Receive / Manage{% else %}View{% endif %}
+              </a>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="9" class="empty">No matching deliveries.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
 {% endblock %}

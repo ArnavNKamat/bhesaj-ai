@@ -1,81 +1,423 @@
 {% extends "base.html" %}
-{% from "_macros.html" import stock_badge, delivery_badge %}
-{% block title %}Dashboard{% endblock %}
+{% from "_macros.html" import delivery_badge, risk_badge, severity_badge, delta_badge %}
+{% block title %}Overview Dashboard{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
+{% endblock %}
 {% block content %}
-<header class="page-header">
-  <div>
-    <h1>Dashboard</h1>
-    <p class="muted">{{ data.scope_label }} · as of {{ data.today }}</p>
-  </div>
-</header>
+{# Section A: Welcome & Context Header #}
+<section class="workspace-hero" aria-label="Workspace overview">
+  <div class="workspace-hero-top">
+    <div>
+      <h1>Welcome, {{ g.user['full_name'] }}</h1>
+      <p class="muted">
+        <span id="dashboard-scope-label">{{ data.scope_label }}</span> ·
+        <span id="dashboard-today">{{ data.today }}</span> ·
+        <span class="region-pill">Goa, India · Synthetic Network</span>
+      </p>
+    </div>
 
-<section class="cards" aria-label="Summary">
-  <div class="card stat">
-    <div class="stat-label">{% if g.user['facility_id'] %}Your facility{% else %}Facilities{% endif %}</div>
-    <div class="stat-value" id="stat-facilities">{{ data.total_facilities }}</div>
+    <div class="header-actions">
+      <div class="notifications-popover-wrap">
+        <button type="button"
+                id="notif-toggle-btn"
+                class="btn btn-light btn-sm"
+                data-popover-toggle="notif-popover"
+                aria-expanded="false"
+                aria-controls="notif-popover"
+                aria-label="Operational alerts">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+          <span>Alerts</span>
+          <span class="notif-badge-count" id="notif-badge-count">{{ data.recent_alerts|length }}</span>
+        </button>
+
+        <div id="notif-popover" class="notifications-popover" data-popover-panel hidden role="region" aria-label="Recent alerts">
+          <div class="panel-header-row">
+            <h3>Operational alerts</h3>
+            <a class="link-action small" href="{{ url_for('analytics.index') }}">All intelligence</a>
+          </div>
+          <div id="notif-popover-list" class="alert-list">
+            {% if data.recent_alerts %}
+              {% for a in data.recent_alerts %}
+              <div class="alert-item alert-{{ a.severity }}">
+                <div class="alert-item-head">
+                  <strong class="small">{{ a.title }}</strong>
+                  <span class="badge {% if a.severity == 'critical' %}badge-critical{% elif a.severity == 'warning' %}badge-low{% else %}badge-info{% endif %}">{{ a.category }}</span>
+                </div>
+                <div class="small muted">{{ a.detail }} <a class="link-action" href="{{ a.href }}">Inspect</a></div>
+              </div>
+              {% endfor %}
+            {% else %}
+              <p class="empty small">No active alerts matching your notification settings.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <form id="dashboard-filter-form"
+            method="get"
+            action="{{ url_for('dashboard.index') }}"
+            class="chart-controls"
+            data-default-days="{{ user_prefs.preferred_days }}">
+        {% if data.facilities_filter %}
+        <select id="dashboard-facility-filter" name="facility_id" aria-label="Filter by facility">
+          <option value="">All Goa facilities</option>
+          {% for f in data.facilities_filter %}
+          <option value="{{ f.id }}" {% if f.id == data.selected_facility_id %}selected{% endif %}>{{ f.name }}</option>
+          {% endfor %}
+        </select>
+        {% endif %}
+        <select id="dashboard-days-filter" name="days" aria-label="Consumption trend window">
+          {% for d in (7, 14, 21, 30) %}
+          <option value="{{ d }}" {% if data.days_range == d %}selected{% endif %}>Last {{ d }} days</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm" data-hide-when-js>Apply</button>
+        <a href="{{ url_for('dashboard.index') }}"
+           id="dashboard-reset-filters"
+           class="btn btn-light btn-sm">Reset filters</a>
+      </form>
+    </div>
   </div>
-  <div class="card stat">
-    <div class="stat-label">Medicines in catalogue</div>
-    <div class="stat-value" id="stat-medicines">{{ data.total_medicines }}</div>
-  </div>
-  <div class="card stat">
-    <div class="stat-label">Usable inventory units</div>
-    <div class="stat-value" id="stat-units">{{ "{:,}".format(data.total_units) }}</div>
-  </div>
-  <div class="card stat {% if data.low_stock %}stat-alert{% endif %}">
-    <div class="stat-label">Low-stock items</div>
-    <div class="stat-value" id="stat-low">{{ data.low_stock|length }}</div>
+
+  <div class="kpi-strip" aria-label="Network snapshot">
+    <div class="kpi-pill">
+      <span class="stat-label">{% if g.user['facility_id'] %}Assigned facility{% else %}Facilities in scope{% endif %}</span>
+      <span class="stat-value" id="stat-facilities">{{ data.kpis.total_facilities }}</span>
+    </div>
+    <div class="kpi-pill">
+      <span class="stat-label">Medicines tracked</span>
+      <span class="stat-value" id="stat-medicines">{{ data.kpis.total_medicines }}</span>
+    </div>
+    <div class="kpi-pill">
+      <span class="stat-label">Usable inventory units</span>
+      <span class="stat-value" id="stat-units">{{ "{:,}".format(data.kpis.total_units) }}</span>
+    </div>
+    <div class="kpi-pill">
+      <span class="stat-label">Low-stock pairs</span>
+      <span class="stat-value" id="stat-low">{{ data.low_stock|length }}</span>
+    </div>
   </div>
 </section>
 
-<section class="panel">
-  <h2>Low-stock indicators</h2>
-  {% if data.low_stock %}
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Facility</th><th>Medicine</th><th class="num">Units</th>
-        <th class="num">Threshold</th><th>Status</th></tr></thead>
-      <tbody>
-      {% for item in data.low_stock %}
-        <tr>
-          <td>{{ item.facility_name }}</td>
-          <td>{{ item.medicine_name }}</td>
-          <td class="num">{{ item.units }}</td>
-          <td class="num">{{ item.low_stock_threshold }}</td>
-          <td>{{ stock_badge(item.level) }}</td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <p class="empty">No items are below their low-stock threshold.</p>
-  {% endif %}
-</section>
+<div id="dashboard-workspace-body">
+  {# Section B: AI Intelligence Summary #}
+  <section id="widget-ai-summary"
+           class="ai-briefing-card ai-briefing-{{ data.ai_briefing.severity }}"
+           aria-label="AI Intelligence Summary"
+           {% if not data.widgets.ai_summary %}hidden{% endif %}>
+    <div class="panel-header-row">
+      <div class="header-actions">
+        <span id="ai-briefing-severity-wrap">
+          {{ severity_badge(data.ai_briefing.severity, data.ai_briefing.severity|upper) }}
+        </span>
+        <span class="muted small">AI Intelligence Summary · Grounded in live Python analytics</span>
+      </div>
+      <div class="header-actions">
+        <a id="ai-briefing-cta" class="btn btn-primary btn-sm" href="{{ data.ai_briefing.action_href }}">{{ data.ai_briefing.action_label }}</a>
+        <button type="button"
+                class="btn btn-light btn-sm"
+                data-open-assistant
+                data-assistant-prompt="Summarize the top risks and recommended actions in my current scope.">
+          Ask AI Assistant
+        </button>
+      </div>
+    </div>
 
-<section class="panel">
-  <h2>Upcoming deliveries</h2>
-  {% if data.upcoming_deliveries %}
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Expected</th><th>Facility</th><th>Medicine</th>
-        <th class="num">Quantity</th><th>Supplier</th><th>Status</th></tr></thead>
-      <tbody>
-      {% for d in data.upcoming_deliveries %}
-        <tr>
-          <td>{{ d.expected_date }}</td>
-          <td>{{ d.facility_name }}</td>
-          <td>{{ d.medicine_name }}</td>
-          <td class="num">{{ d.quantity }} {{ d.unit }}s</td>
-          <td>{{ d.supplier_name }}</td>
-          <td><a href="{{ url_for('deliveries.detail', delivery_id=d.id) }}">{{ delivery_badge(d.status) }}</a></td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
+    <h2 id="ai-briefing-headline">{{ data.ai_briefing.headline }}</h2>
+
+    <div class="ai-briefing-grid">
+      <div class="ai-briefing-point">
+        <div class="ai-briefing-label">What happened</div>
+        <p class="small" id="ai-briefing-happened">{{ data.ai_briefing.what_happened }}</p>
+      </div>
+      <div class="ai-briefing-point">
+        <div class="ai-briefing-label">Why it matters</div>
+        <p class="small" id="ai-briefing-matters">{{ data.ai_briefing.why_it_matters }}</p>
+      </div>
+      <div class="ai-briefing-point">
+        <div class="ai-briefing-label">Expected impact</div>
+        <p class="small" id="ai-briefing-impact">{{ data.ai_briefing.expected_impact }}</p>
+      </div>
+      <div class="ai-briefing-point">
+        <div class="ai-briefing-label">Recommended next action</div>
+        <p class="small" id="ai-briefing-next">{{ data.ai_briefing.recommended_next_action }}</p>
+      </div>
+    </div>
+  </section>
+
+  {# Section C: Priority Actions (Top 3-5) #}
+  <section id="widget-priority-actions"
+           class="panel"
+           aria-label="Priority actions"
+           {% if not data.widgets.priority_actions %}hidden{% endif %}>
+    <div class="panel-header-row">
+      <h2>Priority actions</h2>
+      <a class="link-action small" href="{{ url_for('analytics.index') }}">Open Intelligence Overview</a>
+    </div>
+    <div id="priority-actions-list" class="priority-list">
+      {% if data.priority_actions %}
+        {% for item in data.priority_actions %}
+        <article class="priority-item priority-{{ item.severity }}">
+          <div class="priority-main">
+            <div class="priority-meta">
+              {{ severity_badge(item.severity) }}
+              <span class="badge badge-neutral">{{ item.category }}</span>
+              <strong>{{ item.title }}</strong>
+            </div>
+            <p class="muted small">{{ item.detail }}</p>
+          </div>
+          <div class="priority-meta">
+            <span class="badge badge-info">{{ item.metric }}</span>
+            <a class="btn btn-light btn-sm" href="{{ item.href }}">{{ item.action_label }}</a>
+          </div>
+        </article>
+        {% endfor %}
+      {% else %}
+        <p class="empty">No urgent stockout, expiry, or delay actions queued in this scope.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  {# Section D: Compact Analytics #}
+  <section id="widget-analytics"
+           aria-label="Compact analytics"
+           {% if not data.widgets.analytics %}hidden{% endif %}>
+    <script type="application/json" id="dashboard-charts-data">{{ data.charts|tojson }}</script>
+
+    <div class="chart-grid">
+      <article class="panel">
+        <div class="panel-header-row">
+          <h2>Inventory health</h2>
+          <a class="link-action small" href="{{ url_for('inventory.index') }}">Medicine inventory</a>
+        </div>
+        <div class="chart-box">
+          <canvas id="chart-health" height="255" aria-label="Inventory health doughnut chart"></canvas>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-header-row">
+          <h2>Consumption &amp; demand forecast</h2>
+          <div class="chart-controls">
+            <select id="chart-medicine-select"
+                    aria-label="Select medicine for consumption chart"
+                    data-facility-id="{{ data.selected_facility_id or '' }}"
+                    data-days-range="{{ data.days_range }}">
+              {% for m in data.medicines_list %}
+              <option value="{{ m.id }}">{{ m.name }}</option>
+              {% endfor %}
+            </select>
+            <span id="chart-consumption-status" class="muted small"></span>
+          </div>
+        </div>
+        <div class="chart-box">
+          <canvas id="chart-consumption" height="255" aria-label="Historical consumption and forecast line chart"></canvas>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-header-row">
+          <h2>Stockout risk horizon</h2>
+          <a class="link-action small" href="{{ url_for('analytics.stockout') }}">Stockout intelligence</a>
+        </div>
+        <div class="chart-box">
+          <canvas id="chart-stockout" height="255" aria-label="Stockout risk horizontal bar chart"></canvas>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-header-row">
+          <h2>Expiry exposure by window</h2>
+          <a class="link-action small" href="{{ url_for('analytics.expiry') }}">Expiry intelligence</a>
+        </div>
+        <div class="chart-box">
+          <canvas id="chart-expiry" height="255" aria-label="Expiry window distribution bar chart"></canvas>
+        </div>
+      </article>
+    </div>
+
+    <article class="panel">
+      <div class="panel-header-row">
+        <h2>Facility inventory health comparison</h2>
+        <a class="link-action small" href="{{ url_for('facilities.index') }}">Open Goa network view</a>
+      </div>
+      <div class="chart-box">
+        <canvas id="chart-facility-comparison" height="260" aria-label="Facility inventory comparison bar chart"></canvas>
+      </div>
+    </article>
+
+    <article class="panel" id="dashboard-map-section">
+      <div class="panel-header-row">
+        <div>
+          <h2>Goa Healthcare Network &amp; Pharmacies Map</h2>
+          <div class="badge-row">
+            <span class="muted small" id="map-marker-count">{{ data.map_markers|length }} facility marker(s) shown · synthetic inventory</span>
+            <span class="live-clock-pill" id="map-live-clock">
+              Live {{ data.effective_time }} · {{ data.kpis.open_facilities_count }} open ({{ data.kpis.open_pharmacies_count }} pharmacies)
+            </span>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="map-fit-btn" class="btn btn-light btn-sm">Fit Goa markers</button>
+          <a class="link-action small" href="{{ url_for('facilities.index') }}">Queue &amp; full map</a>
+        </div>
+      </div>
+      <div class="dashboard-map-controls" aria-label="Dashboard map filters">
+        <select id="map-type-filter" aria-label="Filter by location type">
+          <option value="">All locations (Centres &amp; Pharmacies)</option>
+          <option value="pharmacy">Pharmacies only</option>
+          <option value="health_centre">Hospitals, CHCs &amp; PHCs</option>
+        </select>
+        <select id="map-availability-filter" aria-label="Filter by operating hours">
+          <option value="">All hours (Open &amp; Closed)</option>
+          <option value="open">Open right now</option>
+          <option value="24h">Open 24 hours</option>
+          <option value="closed">Closed now (Queue only)</option>
+        </select>
+        <select id="map-time-preview" aria-label="Preview network time">
+          <option value="">Live time ({{ data.effective_time }})</option>
+          <option value="11">Daytime (11:00)</option>
+          <option value="23">Night (23:00 · 24h only)</option>
+          <option value="02">Late night (02:00 · 24h only)</option>
+        </select>
+      </div>
+      <script type="application/json" id="facilities-markers-data">{{ data.map_markers|tojson }}</script>
+      <div class="goa-map-layout">
+        <div>
+          <div id="map-tile-fallback" class="notice-banner" hidden>
+            External map tiles are temporarily unreachable. Built-in Goa geographic boundaries and facility markers remain interactive.
+          </div>
+          <div id="goa-map"
+               class="goa-map-dashboard"
+               role="region"
+               aria-label="Interactive Goa healthcare facilities and pharmacies map"
+               data-user-facility-id="{{ g.user['facility_id'] or '' }}"></div>
+          <div class="map-legend" aria-label="Facility health and operating status legend">
+            <span class="legend-item"><span class="legend-dot legend-dot-healthy"></span> Healthy (Open)</span>
+            <span class="legend-item"><span class="legend-dot legend-dot-warning"></span> Attention (Open)</span>
+            <span class="legend-item"><span class="legend-dot legend-dot-critical"></span> Critical (Open)</span>
+            <span class="legend-item"><span class="legend-dot legend-dot-pharmacy"></span> Pharmacy (Rx / 24h badge)</span>
+            <span class="legend-item"><span class="legend-dot legend-dot-closed"></span> Closed now (Queued)</span>
+          </div>
+        </div>
+        <aside class="map-detail-inset" id="map-facility-detail" aria-live="polite">
+          <p class="muted small">Click any Goa hospital, clinic, or pharmacy marker to inspect live stock, operating hours, and request or queue medicine.</p>
+        </aside>
+      </div>
+    </article>
+  </section>
+
+  {# Section E: Network Activity & Operational Previews #}
+  <div class="split-layout">
+    <section id="widget-network-activity"
+             class="panel"
+             aria-label="Network activity"
+             {% if not data.widgets.network_activity %}hidden{% endif %}>
+      <div class="panel-header-row">
+        <h2>Network activity</h2>
+        <a class="link-action small" href="{{ url_for('inventory.history') }}">Full audit log</a>
+      </div>
+      <div id="network-activity-list" class="activity-timeline">
+        {% if data.network_activity %}
+          {% for tx in data.network_activity[:8] %}
+          <div class="activity-item">
+            <div>
+              <div>
+                <span class="badge badge-neutral">{{ tx.type_label }}</span>
+                <strong>{{ tx.medicine_name }}</strong>
+                <a class="link-action small" href="{{ tx.href }}">{{ tx.batch_number }}</a>
+              </div>
+              <div class="muted small">{{ tx.facility_name }} · {{ tx.actor_name }} · {{ tx.created_at }}</div>
+            </div>
+            <div class="num">
+              {{ delta_badge(tx.quantity_change) }}
+              <div class="muted small">Bal {{ tx.new_quantity }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="empty">No inventory audit activity recorded in this scope.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section id="widget-redistribution-preview"
+             class="panel"
+             aria-label="Redistribution opportunities"
+             {% if not data.widgets.redistribution_preview %}hidden{% endif %}>
+      <div class="panel-header-row">
+        <h2>Redistribution opportunities</h2>
+        <a class="link-action small" href="{{ url_for('workspace.redistribution') }}">All matches</a>
+      </div>
+      <div id="redistribution-preview-body">
+        {% if data.redistribution_opportunities %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Medicine</th><th>Surplus facility</th><th>Shortage facility</th><th class="num">Candidate qty</th></tr>
+            </thead>
+            <tbody>
+            {% for o in data.redistribution_opportunities[:6] %}
+              <tr>
+                <td>{{ o.medicine_name }}</td>
+                <td>{{ o.surplus_facility }} <span class="muted small">({{ o.surplus_units }})</span></td>
+                <td>{{ o.shortage_facility }} <span class="muted small">({{ o.shortage_units }})</span></td>
+                <td class="num"><strong>{{ o.suggested_quantity }}</strong> {{ o.unit }}s</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="empty">No cross-facility surplus/shortage matches in current scope.</p>
+        {% endif %}
+      </div>
+    </section>
   </div>
-  {% else %}
-  <p class="empty">No deliveries are scheduled.</p>
-  {% endif %}
-</section>
+
+  <section id="widget-deliveries-preview"
+           class="panel"
+           aria-label="Upcoming deliveries"
+           {% if not data.widgets.deliveries_preview %}hidden{% endif %}>
+    <div class="panel-header-row">
+      <h2>Upcoming deliveries</h2>
+      <a class="link-action small" href="{{ url_for('deliveries.index') }}">Manage deliveries</a>
+    </div>
+    <div id="deliveries-preview-body">
+      {% if data.upcoming_deliveries %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Expected</th><th>Facility</th><th>Medicine</th><th class="num">Quantity</th><th>Supplier</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+          {% for d in data.upcoming_deliveries %}
+            <tr>
+              <td>{{ d.expected_date }}</td>
+              <td>{{ d.facility_name }}</td>
+              <td>{{ d.medicine_name }}</td>
+              <td class="num">{{ d.quantity }} {{ d.unit }}s</td>
+              <td>{{ d.supplier_name }}</td>
+              <td><a href="{{ url_for('deliveries.detail', delivery_id=d.id) }}">{{ delivery_badge(d.status) }}</a></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="empty">No deliveries are scheduled.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/map.js', v='20261206c') }}" defer></script>
+<script src="{{ url_for('static', filename='js/dashboard.js', v='20261206c') }}" defer></script>
 {% endblock %}

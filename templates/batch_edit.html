@@ -4,16 +4,17 @@
 {% block content %}
 <header class="page-header">
   <div>
-    <h1>Edit batch {{ batch.batch_number }}</h1>
+    <h1>Edit Batch {{ batch.batch_number }}</h1>
     <p class="muted">{{ batch.medicine_name }} · {{ batch.facility_name }}</p>
   </div>
+  <a class="btn btn-light" href="{{ url_for('inventory.batch_detail', batch_id=batch.id) }}">Back to batch</a>
 </header>
 
 <section class="panel narrow">
   <p class="muted small">
     Quantities cannot be overwritten directly (received: {{ batch.quantity_received }},
     remaining: {{ batch.quantity_remaining }}). Use
-    <a href="{{ url_for('inventory.adjust_batch', batch_id=batch.id) }}">Adjust stock</a>
+    <a class="link-action" href="{{ url_for('inventory.adjust_batch', batch_id=batch.id) }}">Adjust stock</a>
     to record stock changes with an audit reason.
   </p>
 

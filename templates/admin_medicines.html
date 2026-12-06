@@ -2,19 +2,25 @@
 {% from "_macros.html" import field_error %}
 {% block title %}Medicines{% endblock %}
 {% block content %}
-<header class="page-header"><div><h1>Medicines</h1>
-  <p class="muted">The shared medicine catalogue.</p></div></header>
+<header class="page-header">
+  <div>
+    <h1>Medicine Catalogue</h1>
+    <p class="muted">Shared essential generics, strengths, units, and low-stock thresholds.</p>
+  </div>
+  <span class="region-pill">Administration</span>
+</header>
 
 <section class="panel">
-  <h2>Catalogue</h2>
+  <h2>Catalogue ({{ medicines|length }})</h2>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Code</th><th>Name</th><th>Generic name</th><th>Category</th>
+      <thead><tr><th>Code</th><th>Name</th><th>Generic name</th><th>Strength / Form</th><th>Category</th>
         <th>Unit</th><th class="num">Low-stock threshold</th></tr></thead>
       <tbody>
       {% for m in medicines %}
         <tr>
           <td>{{ m.code }}</td><td>{{ m.name }}</td><td>{{ m.generic_name }}</td>
+          <td>{{ m.strength or '—' }}{% if m.dosage_form %} · {{ m.dosage_form }}{% endif %}</td>
           <td>{{ m.category }}</td><td>{{ m.unit }}</td>
           <td class="num">{{ m.low_stock_threshold }}</td>
         </tr>
@@ -37,6 +43,12 @@
     <label for="generic_name">Generic name</label>
     <input id="generic_name" name="generic_name" type="text" maxlength="120" value="{{ form.get('generic_name', '') }}" required>
     {{ field_error(errors, 'generic_name') }}
+    <label for="strength">Strength <span class="muted small">(optional, e.g. 500 mg)</span></label>
+    <input id="strength" name="strength" type="text" maxlength="60" value="{{ form.get('strength', '') }}">
+    {{ field_error(errors, 'strength') }}
+    <label for="dosage_form">Dosage form <span class="muted small">(optional, e.g. Tablet)</span></label>
+    <input id="dosage_form" name="dosage_form" type="text" maxlength="60" value="{{ form.get('dosage_form', '') }}">
+    {{ field_error(errors, 'dosage_form') }}
     <label for="category">Category</label>
     <input id="category" name="category" type="text" maxlength="60" value="{{ form.get('category', '') }}" required>
     {{ field_error(errors, 'category') }}

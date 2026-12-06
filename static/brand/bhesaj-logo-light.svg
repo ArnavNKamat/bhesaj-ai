@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 48" width="220" height="48" role="img" aria-label="BHESAJ — Predict. Prevent. Protect.">
+  <rect x="2" y="4" width="40" height="40" rx="11" fill="#0f766e"/>
+  <path d="M22 10.5L32.8 16.7V31.3L22 37.5L11.2 31.3V16.7Z" fill="#ffffff" fill-opacity="0.12" stroke="#ccfbf1" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M15.2 20L22 24L28.8 18.2M22 24V32.2" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="18" y="20" width="8" height="8" rx="4" fill="#ffffff"/>
+  <circle cx="22" cy="24" r="1.7" fill="#0f766e"/>
+  <circle cx="15.2" cy="20" r="2.2" fill="#99f6e4"/>
+  <circle cx="28.8" cy="18.2" r="2.2" fill="#ffffff"/>
+  <circle cx="22" cy="32.2" r="2.2" fill="#99f6e4"/>
+  <text x="53" y="24" fill="#0b1f33" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="18.5" font-weight="800" letter-spacing="2.2">BHESAJ</text>
+  <text x="53" y="38" fill="#475569" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="10.2" font-weight="600" letter-spacing="0.4">Predict. Prevent. Protect.</text>
+</svg>

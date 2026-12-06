@@ -104,6 +104,14 @@ def test_forecasting_incomplete_recent_week_and_partial_today():
     assert fc_partial["confidence"] == "insufficient"
     assert fc_partial["daily_demand"] == 0.0
 
+    # If yesterday wasn't logged yet (latest obs = today - 2 days) but 21 consecutive
+    # days exist ending today - 2, anchor cleanly on the latest complete week.
+    shifted = _daily_series(70, 140, 210, today=TODAY - timedelta(days=1))
+    fc_shifted = compute_forecast_from_daily_map(shifted, today=TODAY)
+    assert fc_shifted["has_sufficient_data"] is True
+    assert fc_shifted["confidence"] == "high"
+    assert fc_shifted["weekly_demand"] == round((70 + 280 + 630) / 6, 2)
+
 
 def test_forecasting_insufficient_and_zero_consumption():
     empty_fc = compute_forecast_from_daily_map({}, today=TODAY)
@@ -121,12 +129,12 @@ def test_forecasting_insufficient_and_zero_consumption():
 
 def test_different_facilities_and_medicines_have_distinct_forecasts(db):
     today = date.today()
-    fac_a_med1 = forecast_for_pair(db, 1, 1, today=today)
-    fac_b_med1 = forecast_for_pair(db, 2, 1, today=today)
-    fac_a_med4 = forecast_for_pair(db, 1, 4, today=today)  # Paracetamol (~18/day vs ~3/day)
+    fac_pnj_para = forecast_for_pair(db, 1, 1, today=today)   # Panaji Paracetamol (~18/day)
+    fac_prn_para = forecast_for_pair(db, 10, 1, today=today)  # Pernem Paracetamol (~6/day)
+    fac_pnj_salb = forecast_for_pair(db, 1, 10, today=today)  # Panaji Salbutamol (~1/day)
 
-    assert fac_a_med1["daily_demand"] != fac_b_med1["daily_demand"]
-    assert fac_a_med4["daily_demand"] > fac_a_med1["daily_demand"] * 3
+    assert fac_pnj_para["daily_demand"] != fac_prn_para["daily_demand"]
+    assert fac_pnj_para["daily_demand"] > fac_pnj_salb["daily_demand"] * 3
 
 
 # -- 2. Stockout tests ---------------------------------------------------------
@@ -291,8 +299,8 @@ def test_facility_manager_isolated_on_all_analytics_routes(login):
         "/analytics/expiry",
     ):
         page = manager_a.get(path).get_data(as_text=True)
-        assert "Riverside Community Health Centre" in page
-        assert "Hillview District Hospital" not in page
+        assert "Panaji Central Health Centre" in page
+        assert "Bambolim Medical Institute Store" not in page
         assert manager_a.get(f"{path}?facility_id=2").status_code == 403
         assert manager_a.get(f"{path}?facility_id=1").status_code == 200
 

@@ -14,8 +14,18 @@ CREATE TABLE IF NOT EXISTS facilities (
     name          TEXT NOT NULL CHECK (length(name) BETWEEN 2 AND 120),
     facility_type TEXT NOT NULL CHECK (facility_type IN
                     ('district_hospital', 'community_health_centre',
-                     'primary_health_centre', 'clinic')),
+                     'primary_health_centre', 'clinic', 'pharmacy')),
     district      TEXT NOT NULL CHECK (length(district) BETWEEN 2 AND 80),
+    town          TEXT CHECK (town IS NULL OR length(town) BETWEEN 2 AND 80),
+    latitude      REAL,
+    longitude     REAL,
+    address       TEXT CHECK (address IS NULL OR length(address) <= 240),
+    phone         TEXT CHECK (phone IS NULL OR length(phone) <= 40),
+    email         TEXT CHECK (email IS NULL OR length(email) <= 120),
+    image_url     TEXT CHECK (image_url IS NULL OR length(image_url) <= 240),
+    is_24_hours   INTEGER NOT NULL DEFAULT 0 CHECK (is_24_hours IN (0, 1)),
+    open_hour     INTEGER NOT NULL DEFAULT 8 CHECK (open_hour BETWEEN 0 AND 23),
+    close_hour    INTEGER NOT NULL DEFAULT 20 CHECK (close_hour BETWEEN 0 AND 24),
     is_active     INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
     created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -46,6 +56,8 @@ CREATE TABLE IF NOT EXISTS medicines (
     code                TEXT NOT NULL UNIQUE CHECK (length(code) BETWEEN 2 AND 20),
     name                TEXT NOT NULL CHECK (length(name) BETWEEN 2 AND 120),
     generic_name        TEXT NOT NULL CHECK (length(generic_name) BETWEEN 2 AND 120),
+    strength            TEXT CHECK (strength IS NULL OR length(strength) <= 60),
+    dosage_form         TEXT CHECK (dosage_form IS NULL OR length(dosage_form) <= 60),
     category            TEXT NOT NULL CHECK (length(category) BETWEEN 2 AND 60),
     unit                TEXT NOT NULL CHECK (unit IN
                           ('tablet', 'capsule', 'vial', 'sachet', 'inhaler',
@@ -66,6 +78,8 @@ CREATE TABLE IF NOT EXISTS inventory_batches (
     quantity_remaining INTEGER NOT NULL CHECK (quantity_remaining >= 0),
     received_date      TEXT NOT NULL CHECK (date(received_date) IS NOT NULL AND date(received_date) = received_date),
     expiry_date        TEXT NOT NULL CHECK (date(expiry_date) IS NOT NULL AND date(expiry_date) = expiry_date),
+    manufacturing_date TEXT CHECK (manufacturing_date IS NULL OR (date(manufacturing_date) IS NOT NULL AND date(manufacturing_date) = manufacturing_date)),
+    supplier_name      TEXT CHECK (supplier_name IS NULL OR length(supplier_name) <= 120),
     created_at         TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (facility_id, medicine_id, batch_number),
     CHECK (quantity_remaining <= quantity_received),
@@ -204,3 +218,61 @@ BEFORE DELETE ON inventory_transactions
 BEGIN
     SELECT RAISE(ABORT, 'inventory_transactions is append-only');
 END;
+
+-- 11. User preferences (persisted workspace theme, notifications, widgets) ----
+CREATE TABLE IF NOT EXISTS user_preferences (
+    user_id                    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    theme                      TEXT NOT NULL DEFAULT 'light'
+                                 CHECK (theme IN ('light', 'dark', 'system')),
+    density                    TEXT NOT NULL DEFAULT 'comfortable'
+                                 CHECK (density IN ('comfortable', 'compact')),
+    default_landing            TEXT NOT NULL DEFAULT 'dashboard'
+                                 CHECK (default_landing IN ('dashboard', 'inventory', 'forecasting',
+                                        'stockout', 'expiry', 'facilities', 'redistribution')),
+    preferred_days             INTEGER NOT NULL DEFAULT 21
+                                 CHECK (preferred_days IN (7, 14, 21, 30)),
+    sidebar_collapsed          INTEGER NOT NULL DEFAULT 0 CHECK (sidebar_collapsed IN (0, 1)),
+    notify_critical_stockout   INTEGER NOT NULL DEFAULT 1 CHECK (notify_critical_stockout IN (0, 1)),
+    notify_high_stockout       INTEGER NOT NULL DEFAULT 1 CHECK (notify_high_stockout IN (0, 1)),
+    notify_expiry_warning      INTEGER NOT NULL DEFAULT 1 CHECK (notify_expiry_warning IN (0, 1)),
+    notify_delayed_delivery    INTEGER NOT NULL DEFAULT 1 CHECK (notify_delayed_delivery IN (0, 1)),
+    notify_redistribution      INTEGER NOT NULL DEFAULT 1 CHECK (notify_redistribution IN (0, 1)),
+    notify_procurement         INTEGER NOT NULL DEFAULT 1 CHECK (notify_procurement IN (0, 1)),
+    notify_in_app_toasts       INTEGER NOT NULL DEFAULT 1 CHECK (notify_in_app_toasts IN (0, 1)),
+    widgets_json               TEXT NOT NULL DEFAULT '{"ai_summary":true,"priority_actions":true,"analytics":true,"network_activity":true,"redistribution_preview":true,"deliveries_preview":true}',
+    updated_at                 TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 12. Medicine requests (realtime open dispatch & closed-facility night queue) -
+CREATE TABLE IF NOT EXISTS medicine_requests (
+    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_facility_id   INTEGER NOT NULL REFERENCES facilities(id) ON DELETE RESTRICT,
+    target_facility_id   INTEGER REFERENCES facilities(id) ON DELETE RESTRICT,
+    medicine_id          INTEGER NOT NULL REFERENCES medicines(id) ON DELETE RESTRICT,
+    quantity             INTEGER NOT NULL CHECK (quantity > 0),
+    requested_by         INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    status               TEXT NOT NULL CHECK (status IN
+                           ('dispatched', 'queued_until_open', 'ready_for_pickup', 'received', 'cancelled')),
+    source_was_open      INTEGER NOT NULL CHECK (source_was_open IN (0, 1)),
+    scheduled_release_at TEXT,
+    received_at          TEXT,
+    notes                TEXT CHECK (notes IS NULL OR length(notes) <= 500),
+    created_at           TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at           TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_medicine_requests_status ON medicine_requests(status, scheduled_release_at);
+CREATE INDEX IF NOT EXISTS idx_medicine_requests_source ON medicine_requests(source_facility_id);
+
+-- 13. Pharmacy & facility contact inquiries (phone / email / in-app dispatch) -
+CREATE TABLE IF NOT EXISTS pharmacy_inquiries (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    facility_id     INTEGER NOT NULL REFERENCES facilities(id) ON DELETE RESTRICT,
+    medicine_id     INTEGER REFERENCES medicines(id) ON DELETE RESTRICT,
+    sender_user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    contact_method  TEXT NOT NULL CHECK (contact_method IN ('email', 'phone', 'message')),
+    subject         TEXT NOT NULL CHECK (length(subject) BETWEEN 2 AND 160),
+    message         TEXT NOT NULL CHECK (length(message) BETWEEN 2 AND 1000),
+    contact_target  TEXT,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_pharmacy_inquiries_facility ON pharmacy_inquiries(facility_id, id DESC);

@@ -10,8 +10,9 @@ from flask import Flask, g, jsonify, render_template, request, session
 
 import database.db as database
 from config import Config
+from models import preferences as preferences_model
 from models import user as user_model
-from models.user import ROLE_ADMIN, ROLE_FACILITY_MANAGER, ROLE_LABELS
+from models.user import ROLE_ADMIN, ROLE_FACILITY_MANAGER, ROLE_LABELS, ROLE_SUPPLY_COORDINATOR
 from routes import register_blueprints
 from services.security import check_csrf, get_csrf_token
 
@@ -43,14 +44,17 @@ def register_request_hooks(app):
     def load_current_user():
         """Look the signed-in user up on every request (so deactivation takes effect)."""
         g.user = None
+        g.user_prefs = preferences_model.default_preferences()
         user_id = session.get("user_id")
         if user_id is None:
             return
-        user = user_model.get_by_id(database.get_db(), user_id)
+        db = database.get_db()
+        user = user_model.get_by_id(db, user_id)
         if user is None or not user["is_active"]:
             session.clear()
             return
         g.user = user
+        g.user_prefs = preferences_model.get_user_preferences(db, user_id)
 
     @app.before_request
     def protect_against_csrf():
@@ -63,22 +67,26 @@ def register_request_hooks(app):
             "role_labels": ROLE_LABELS,
             "ROLE_ADMIN": ROLE_ADMIN,
             "ROLE_FACILITY_MANAGER": ROLE_FACILITY_MANAGER,
+            "ROLE_SUPPLY_COORDINATOR": ROLE_SUPPLY_COORDINATOR,
+            "user_prefs": getattr(g, "user_prefs", preferences_model.default_preferences()),
         }
 
     @app.after_request
     def add_security_headers(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Referrer-Policy"] = "same-origin"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'")
+            "default-src 'self'; "
+            "img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://server.arcgisonline.com; "
+            "frame-ancestors 'none'")
         if request.endpoint != "static":
             response.headers["Cache-Control"] = "no-store"  # keep pages out of caches
         return response
 
 
 def register_error_handlers(app):
-    """Friendly error pages (HTML) or JSON for /health."""
+    """Friendly error pages (HTML) or JSON for /health and /api/* endpoints."""
     messages = {
         400: ("Bad request", "The request could not be processed."),
         403: ("Access denied", "Your role does not have permission to view this page."),
@@ -91,8 +99,9 @@ def register_error_handlers(app):
         title, default_text = messages.get(code, ("Something went wrong", ""))
         if code == 400 and description:
             default_text = description
-        if request.path == "/health":
-            return jsonify(status="error", message=title), code
+        if request.path == "/health" or request.path.startswith("/api/"):
+            msg = default_text or title
+            return jsonify(status="error", error=msg, message=msg), code
         return render_template("error.html", code=code, title=title,
                                message=default_text), code
 

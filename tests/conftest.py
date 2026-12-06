@@ -1,6 +1,7 @@
 """Shared test fixtures: every test gets a fresh, seeded temporary database."""
 
 import re
+import shutil
 
 import pytest
 
@@ -12,13 +13,22 @@ from database.seed import DEFAULT_DEMO_PASSWORD, seed_database
 PASSWORD = DEFAULT_DEMO_PASSWORD
 
 
-@pytest.fixture()
-def db_path(tmp_path):
-    path = tmp_path / "test.db"
-    init_database(path)
-    connection = connect(path)
+@pytest.fixture(scope="session")
+def _seeded_db_template(tmp_path_factory):
+    """Build and seed one reference database per test session so tests stay isolated & fast."""
+    template_dir = tmp_path_factory.mktemp("db_template")
+    template_path = template_dir / "template.db"
+    init_database(template_path)
+    connection = connect(template_path)
     seed_database(connection)
     connection.close()
+    return template_path
+
+
+@pytest.fixture()
+def db_path(tmp_path, _seeded_db_template):
+    path = tmp_path / "test.db"
+    shutil.copy2(_seeded_db_template, path)
     return path
 
 

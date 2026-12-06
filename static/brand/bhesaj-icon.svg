@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="BHESAJ symbol">
+  <rect x="2" y="2" width="44" height="44" rx="12" fill="#0d9488"/>
+  <path d="M24 9L36.5 16.2V31.8L24 39L11.5 31.8V16.2Z" fill="#0b1f33" fill-opacity="0.22" stroke="#ccfbf1" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M16.2 19.8L24 24.2L31.8 17.6M24 24.2V33.6" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="19.6" y="19.8" width="8.8" height="8.8" rx="4.4" fill="#ffffff"/>
+  <circle cx="24" cy="24.2" r="2" fill="#0f766e"/>
+  <circle cx="16.2" cy="19.8" r="2.5" fill="#99f6e4"/>
+  <circle cx="31.8" cy="17.6" r="2.5" fill="#ffffff"/>
+  <circle cx="24" cy="33.6" r="2.5" fill="#99f6e4"/>
+</svg>

@@ -1,32 +1,35 @@
 {% extends "base.html" %}
 {% from "_macros.html" import risk_badge %}
-{% block title %}Stockout Risk{% endblock %}
+{% block title %}Stockout Intelligence{% endblock %}
 {% block content %}
 <header class="page-header">
   <div>
-    <h1>Predictive stockout intelligence</h1>
+    <h1>Predictive Stockout Intelligence</h1>
     <p class="muted">
       {{ horizon_days }}-day FEFO simulation as of {{ today }} · Safety stock assumption:
       Z = {{ z_score }}, lead time = {{ lead_time_days }} days.
     </p>
   </div>
-  <a class="btn btn-light" href="{{ url_for('analytics.index') }}">Intelligence overview</a>
+  <div class="header-actions">
+    <a class="btn btn-light" href="{{ url_for('analytics.forecasting') }}">Demand Forecasting</a>
+    <a class="btn btn-light" href="{{ url_for('analytics.index') }}">Intelligence overview</a>
+  </div>
 </header>
 
 <div class="notice-banner">
-  <strong>Planning assumptions:</strong> Safety stock uses <code>{{ z_score }} × daily std dev × √{{ lead_time_days }}</code>
+  <strong>Planning assumptions:</strong> Safety stock uses <code>{{ z_score }} x daily std dev x sqrt({{ lead_time_days }})</code>
   as a 95% one-sided planning target, not a real-world service guarantee. Incoming deliveries increase
   projected stock only on valid expected dates; cancelled and overdue deliveries are excluded.
 </div>
 
-<form method="get" action="{{ url_for('analytics.stockout') }}" class="panel filter-panel">
+<form method="get" action="{{ url_for('analytics.stockout') }}" class="panel filter-panel" data-auto-filter>
   <div class="filter-grid">
     <div>
       <label for="stockout-search">Search</label>
       <input id="stockout-search" name="q" type="search"
              placeholder="Medicine or facility"
              value="{{ filters.q }}"
-             data-filter-input data-filter-tables="stockout-detail-table">
+             data-debounce-search>
     </div>
     {% if facilities %}
     <div>
@@ -50,58 +53,71 @@
     </div>
   </div>
   <div class="form-actions">
-    <button type="submit" class="btn btn-primary">Apply</button>
-    <a class="btn btn-light" href="{{ url_for('analytics.stockout') }}">Clear</a>
+    <button type="submit" class="btn btn-primary btn-sm" data-hide-when-js>Apply</button>
+    <a class="btn btn-light btn-sm" href="{{ url_for('analytics.stockout') }}" data-reset-filters>Reset filters</a>
   </div>
 </form>
 
-<section class="panel">
-  <h2>Stockout projections ({{ stockouts|length }})</h2>
-  <div class="table-wrap">
-    <table id="stockout-detail-table">
-      <thead>
-        <tr>
-          <th>Facility</th>
-          <th>Medicine</th>
-          <th class="num">Usable</th>
-          <th class="num">Daily demand</th>
-          <th class="num">Safety stock</th>
-          <th class="num">Days left</th>
-          <th>Stockout date</th>
-          <th>Risk</th>
-          <th>Explanation</th>
-        </tr>
-      </thead>
-      <tbody>
-      {% for r in stockouts %}
-        <tr>
-          <td>{{ r.facility_name }}</td>
-          <td>{{ r.medicine_name }}</td>
-          <td class="num">{{ r.usable_stock }}</td>
-          <td class="num">{{ "%.2f"|format(r.daily_demand) }}</td>
-          <td class="num">
-            {% if r.safety_stock is not none %}{{ "%.1f"|format(r.safety_stock) }}
-            {% else %}Unavailable{% endif %}
-          </td>
-          <td class="num">
-            {% if r.days_remaining is not none %}{{ r.days_remaining }}
-            {% elif r.risk_level == 'SAFE' %}&gt;{{ horizon_days }}
-            {% else %}—{% endif %}
-          </td>
-          <td>{{ r.predicted_stockout_date or '—' }}</td>
-          <td>
-            {{ risk_badge(r.risk_level) }}
-            {% if r.safety_stock_breach %}
-              <div class="small muted">Safety breach{% if r.safety_stock_breach_date %} ({{ r.safety_stock_breach_date }}){% endif %}</div>
-            {% endif %}
-          </td>
-          <td class="small">{{ r.explanation }}</td>
-        </tr>
-      {% else %}
-        <tr><td colspan="9" class="empty">No matching stockout projections.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
+<div id="auto-filter-results">
+  <script type="application/json" id="stockout-chart-data">{{ stockout_bars|tojson }}</script>
+  <section class="panel">
+    <div class="panel-header-row">
+      <h2>Highest stockout risk items (days remaining)</h2>
+      <span class="muted small">FEFO projection respecting batch expiries and valid future deliveries</span>
+    </div>
+    <div class="chart-box">
+      <canvas id="chart-stockout-page" height="260" aria-label="Stockout risk horizontal bar chart"></canvas>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Stockout projections ({{ stockouts|length }})</h2>
+    <div class="table-wrap">
+      <table id="stockout-detail-table">
+        <thead>
+          <tr>
+            <th>Facility</th>
+            <th>Medicine</th>
+            <th class="num">Usable</th>
+            <th class="num">Daily demand</th>
+            <th class="num">Safety stock</th>
+            <th class="num">Days left</th>
+            <th>Stockout date</th>
+            <th>Risk</th>
+            <th>Explanation</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for r in stockouts %}
+          <tr>
+            <td>{{ r.facility_name }}</td>
+            <td>{{ r.medicine_name }}</td>
+            <td class="num">{{ r.usable_stock }}</td>
+            <td class="num">{{ "%.2f"|format(r.daily_demand) }}</td>
+            <td class="num">
+              {% if r.safety_stock is not none %}{{ "%.1f"|format(r.safety_stock) }}
+              {% else %}Unavailable{% endif %}
+            </td>
+            <td class="num">
+              {% if r.days_remaining is not none %}{{ r.days_remaining }}
+              {% elif r.risk_level == 'SAFE' %}&gt;{{ horizon_days }}
+              {% else %}—{% endif %}
+            </td>
+            <td>{{ r.predicted_stockout_date or '—' }}</td>
+            <td>
+              {{ risk_badge(r.risk_level) }}
+              {% if r.safety_stock_breach %}
+                <div class="small muted">Safety breach{% if r.safety_stock_breach_date %} ({{ r.safety_stock_breach_date }}){% endif %}</div>
+              {% endif %}
+            </td>
+            <td class="small">{{ r.explanation }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="9" class="empty">No matching stockout projections.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
 {% endblock %}

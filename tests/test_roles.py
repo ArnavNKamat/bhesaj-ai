@@ -51,7 +51,7 @@ def test_admin_facility_validation_and_duplicates(login):
         "code": "!!", "name": "", "facility_type": "castle", "district": ""})
     assert bad.status_code == 400
     duplicate = client.post("/admin/facilities", data={
-        "code": "FAC-A", "name": "Copy Clinic", "facility_type": "clinic", "district": "Copy"})
+        "code": "FAC-PNJ", "name": "Copy Clinic", "facility_type": "clinic", "district": "North Goa"})
     assert duplicate.status_code == 400
     assert b"already exists" in duplicate.data
 
@@ -98,9 +98,9 @@ def test_admin_user_validation(login):
 def test_manager_sees_only_own_facility_inventory(login):
     client = login("manager.a")
     page = client.get("/inventory/").get_data(as_text=True)
-    assert "Riverside Community Health Centre" in page
-    assert "Hillview District Hospital" not in page
-    assert "Lakeshore Primary Health Centre" not in page
+    assert "Panaji Central Health Centre" in page
+    assert "Bambolim Medical Institute Store" not in page
+    assert "Margao District Health Centre" not in page
 
 
 def test_manager_cannot_view_other_facility_by_url(login):
@@ -163,11 +163,11 @@ def test_only_managers_can_add_batches(login):
 def test_coordinator_sees_network_inventory_and_can_filter(login):
     client = login("coordinator")
     page = client.get("/inventory/").get_data(as_text=True)
-    for name in ("Riverside Community Health Centre", "Hillview District Hospital",
-                 "Lakeshore Primary Health Centre"):
+    for name in ("Panaji Central Health Centre", "Bambolim Medical Institute Store",
+                 "Margao District Health Centre"):
         assert name in page
     filtered = client.get("/inventory/?facility_id=2").get_data(as_text=True)
-    assert "Hillview District Hospital" in filtered
+    assert "Bambolim Medical Institute Store" in filtered
     assert client.get("/inventory/?facility_id=999").status_code == 400
     assert client.get("/inventory/?facility_id=abc").status_code == 400
 

@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Settings &amp; Preferences</h1>
+    <p class="muted">Account profile, security, workspace appearance, alert controls, and intelligence assumptions</p>
+  </div>
+  <span class="region-pill">{{ role_label }} · {{ user['facility_name'] or 'All Goa network' }}</span>
+</header>
+
+<div class="settings-grid">
+  {# 1. Account Profile #}
+  <section class="panel" aria-labelledby="settings-profile-heading">
+    <div class="panel-header-row">
+      <h2 id="settings-profile-heading">Account Profile</h2>
+      <span class="badge badge-info">{{ role_label }}</span>
+    </div>
+    <dl class="detail-grid">
+      <div><dt>Username</dt><dd>{{ user['username'] }}</dd></div>
+      <div><dt>Role</dt><dd>{{ role_label }}</dd></div>
+      <div><dt>Assigned facility</dt><dd>{{ user['facility_name'] or 'Network-wide (Goa)' }}</dd></div>
+    </dl>
+    <form method="post" action="{{ url_for('workspace.settings') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="profile">
+      <label for="profile-full-name">Display name</label>
+      <input id="profile-full-name"
+             name="full_name"
+             type="text"
+             maxlength="100"
+             value="{{ form_values.get('full_name', user['full_name']) }}"
+             required>
+      {{ field_error(profile_errors, 'full_name') }}
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Save profile</button>
+      </div>
+    </form>
+  </section>
+
+  {# 2. Security & Password #}
+  <section class="panel" aria-labelledby="settings-password-heading">
+    <h2 id="settings-password-heading">Security &amp; Password</h2>
+    <p class="muted small">Verify your current password before setting a new password (minimum 8 characters).</p>
+    <form method="post" action="{{ url_for('workspace.settings') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="password">
+
+      <label for="current_password">Current password</label>
+      <div class="password-row">
+        <input id="current_password" name="current_password" type="password" autocomplete="current-password" required>
+        <button type="button" class="btn btn-light btn-sm" data-toggle-password="current_password">Show</button>
+      </div>
+      {{ field_error(password_errors, 'current_password') }}
+
+      <label for="new_password">New password</label>
+      <div class="password-row">
+        <input id="new_password" name="new_password" type="password" maxlength="128" autocomplete="new-password" required>
+        <button type="button" class="btn btn-light btn-sm" data-toggle-password="new_password">Show</button>
+      </div>
+      {{ field_error(password_errors, 'new_password') }}
+
+      <label for="confirm_password">Confirm new password</label>
+      <div class="password-row">
+        <input id="confirm_password" name="confirm_password" type="password" maxlength="128" autocomplete="new-password" required>
+        <button type="button" class="btn btn-light btn-sm" data-toggle-password="confirm_password">Show</button>
+      </div>
+      {{ field_error(password_errors, 'confirm_password') }}
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Update password</button>
+      </div>
+    </form>
+  </section>
+
+  {# 3. Workspace Appearance & Defaults #}
+  <section class="panel" aria-labelledby="settings-prefs-heading">
+    <h2 id="settings-prefs-heading">Workspace Appearance &amp; Defaults</h2>
+    <p class="muted small">Persisted per user in SQLite across sessions.</p>
+    <form method="post" action="{{ url_for('workspace.settings') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="preferences">
+
+      {% set cur_theme = form_values.get('theme', prefs.theme) %}
+      <label for="pref-theme">Theme</label>
+      <select id="pref-theme" name="theme">
+        <option value="light" {% if cur_theme == 'light' %}selected{% endif %}>Light workspace</option>
+        <option value="dark" {% if cur_theme == 'dark' %}selected{% endif %}>Dark workspace</option>
+        <option value="system" {% if cur_theme == 'system' %}selected{% endif %}>Match system preference</option>
+      </select>
+      {{ field_error(prefs_errors, 'theme') }}
+
+      {% set cur_density = form_values.get('density', prefs.density) %}
+      <label for="pref-density">Interface density</label>
+      <select id="pref-density" name="density">
+        <option value="comfortable" {% if cur_density == 'comfortable' %}selected{% endif %}>Comfortable (standard spacing)</option>
+        <option value="compact" {% if cur_density == 'compact' %}selected{% endif %}>Compact (high-density tables)</option>
+      </select>
+      {{ field_error(prefs_errors, 'density') }}
+
+      {% set cur_landing = form_values.get('default_landing', prefs.default_landing) %}
+      <label for="pref-landing">Default landing page after sign-in</label>
+      <select id="pref-landing" name="default_landing">
+        {% for key, meta in valid_landings.items() %}
+        <option value="{{ key }}" {% if cur_landing == key %}selected{% endif %}>{{ meta[0] }}</option>
+        {% endfor %}
+      </select>
+      {{ field_error(prefs_errors, 'default_landing') }}
+
+      {% set cur_days = form_values.get('preferred_days', prefs.preferred_days|string)|string %}
+      <label for="pref-days">Preferred forecast trend window</label>
+      <select id="pref-days" name="preferred_days">
+        {% for d in valid_days %}
+        <option value="{{ d }}" {% if cur_days == d|string %}selected{% endif %}>Last {{ d }} days</option>
+        {% endfor %}
+      </select>
+      {{ field_error(prefs_errors, 'preferred_days') }}
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Save appearance &amp; defaults</button>
+      </div>
+    </form>
+  </section>
+
+  {# 4. Notification Preferences #}
+  <section class="panel" aria-labelledby="settings-notif-heading">
+    <h2 id="settings-notif-heading">Notification Preferences</h2>
+    <p class="muted small">Choose which operational alerts appear in your workspace bell and toast notifications.</p>
+    <form method="post" action="{{ url_for('workspace.settings') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="notifications">
+
+      <div class="toggle-list">
+        <label class="toggle-row" for="notify_critical_stockout">
+          <span>
+            <strong>Critical stockout alerts</strong>
+            <span class="muted small">Items projected to run out within 3 days</span>
+          </span>
+          <input id="notify_critical_stockout" name="notify_critical_stockout" type="checkbox" value="1"
+                 {% if prefs.notify_critical_stockout %}checked{% endif %}>
+        </label>
+
+        <label class="toggle-row" for="notify_high_stockout">
+          <span>
+            <strong>High-risk &amp; safety stock alerts</strong>
+            <span class="muted small">Items within 4–7 days or breaching safety stock</span>
+          </span>
+          <input id="notify_high_stockout" name="notify_high_stockout" type="checkbox" value="1"
+                 {% if prefs.notify_high_stockout %}checked{% endif %}>
+        </label>
+
+        <label class="toggle-row" for="notify_expiry_warning">
+          <span>
+            <strong>Expiry &amp; FEFO wastage warnings</strong>
+            <span class="muted small">Expired or near-expiry batches with wastage exposure</span>
+          </span>
+          <input id="notify_expiry_warning" name="notify_expiry_warning" type="checkbox" value="1"
+                 {% if prefs.notify_expiry_warning %}checked{% endif %}>
+        </label>
+
+        <label class="toggle-row" for="notify_delayed_delivery">
+          <span>
+            <strong>Delayed delivery alerts</strong>
+            <span class="muted small">Incoming supplier shipments marked delayed</span>
+          </span>
+          <input id="notify_delayed_delivery" name="notify_delayed_delivery" type="checkbox" value="1"
+                 {% if prefs.notify_delayed_delivery %}checked{% endif %}>
+        </label>
+
+        <label class="toggle-row" for="notify_redistribution">
+          <span>
+            <strong>Redistribution match updates</strong>
+            <span class="muted small">Surplus-to-shortage candidate matches</span>
+          </span>
+          <input id="notify_redistribution" name="notify_redistribution" type="checkbox" value="1"
+                 {% if prefs.notify_redistribution %}checked{% endif %}>
+        </label>
+
+        <label class="toggle-row" for="notify_procurement">
+          <span>
+            <strong>Procurement planning updates</strong>
+            <span class="muted small">Replenishment requirement summaries</span>
+          </span>
+          <input id="notify_procurement" name="notify_procurement" type="checkbox" value="1"
+                 {% if prefs.notify_procurement %}checked{% endif %}>
+        </label>
+
+        <label class="toggle-row" for="notify_in_app_toasts">
+          <span>
+            <strong>In-app toast notifications</strong>
+            <span class="muted small">Transient status banners for interactive updates</span>
+          </span>
+          <input id="notify_in_app_toasts" name="notify_in_app_toasts" type="checkbox" value="1"
+                 {% if prefs.notify_in_app_toasts %}checked{% endif %}>
+        </label>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Save notification settings</button>
+      </div>
+    </form>
+  </section>
+
+  {# 5. Dashboard Widgets #}
+  <section class="panel" aria-labelledby="settings-widgets-heading">
+    <h2 id="settings-widgets-heading">Dashboard Widgets</h2>
+    <p class="muted small">Show or hide sections on your Overview Decision Workspace.</p>
+    <form method="post" action="{{ url_for('workspace.settings') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="widgets">
+
+      <div class="toggle-list">
+        {% for key, label in widget_labels.items() %}
+        <label class="toggle-row" for="widget_{{ key }}">
+          <span><strong>{{ label }}</strong></span>
+          <input id="widget_{{ key }}" name="widget_{{ key }}" type="checkbox" value="1"
+                 {% if prefs.widgets.get(key, True) %}checked{% endif %}>
+        </label>
+        {% endfor %}
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Save widgets</button>
+      </div>
+    </form>
+
+    <form method="post" action="{{ url_for('workspace.settings') }}" class="form-actions" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="widgets_reset">
+      <button type="submit" class="btn btn-light">Restore default widgets</button>
+    </form>
+  </section>
+
+  {# 6. Active Session & Sign Out #}
+  <section class="panel" aria-labelledby="settings-session-heading">
+    <h2 id="settings-session-heading">Active Session &amp; Sign Out</h2>
+    <dl class="detail-grid">
+      <div><dt>Signed in as</dt><dd>{{ user['full_name'] }} ({{ user['username'] }})</dd></div>
+      <div><dt>Session lifetime</dt><dd>{{ app_config.session_lifetime_hours }} hours</dd></div>
+      <div><dt>Cookie protections</dt><dd>HttpOnly: {{ 'Yes' if app_config.session_cookie_httponly else 'No' }} · SameSite={{ app_config.session_cookie_samesite }}</dd></div>
+      <div><dt>CSRF protection</dt><dd>{{ 'Enabled' if app_config.csrf_enabled else 'Disabled in test config' }}</dd></div>
+    </dl>
+    <form method="post" action="{{ url_for('auth.logout') }}" class="form-actions">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-danger">Sign out of BHESAJ</button>
+    </form>
+  </section>
+</div>
+
+{# 7. Administration & System Parameters #}
+<section class="panel" aria-labelledby="settings-system-heading">
+  <div class="panel-header-row">
+    <h2 id="settings-system-heading">Administration &amp; System Parameters</h2>
+    <span class="badge badge-neutral">Read-only configuration</span>
+  </div>
+
+  {% if g.user['role'] == ROLE_ADMIN %}
+  <div class="notice-banner">
+    <strong>Administrator tools:</strong> Manage network users, Goa facilities, and the shared medicine catalogue.
+    <div class="form-actions">
+      <a class="btn btn-primary btn-sm" href="{{ url_for('admin.users') }}">Manage users</a>
+      <a class="btn btn-light btn-sm" href="{{ url_for('admin.facilities') }}">Manage facilities</a>
+      <a class="btn btn-light btn-sm" href="{{ url_for('admin.medicines') }}">Medicine catalogue</a>
+    </div>
+  </div>
+  {% endif %}
+
+  <dl class="detail-grid">
+    <div><dt>Forecasting method</dt><dd>{{ method_name }}</dd></div>
+    <div><dt>Projection horizon</dt><dd>{{ horizon_days }} days</dd></div>
+    <div><dt>Safety stock Z-factor</dt><dd>{{ z_score }} (95% target assumption)</dd></div>
+    <div><dt>Default lead time</dt><dd>{{ lead_time_days }} days</dd></div>
+    <div><dt>Stockout tiers</dt><dd>Critical &le;{{ stockout_thresholds.critical }}d · High &le;{{ stockout_thresholds.high }}d · Medium &le;{{ stockout_thresholds.medium }}d</dd></div>
+    <div><dt>Expiry tiers</dt><dd>Critical &le;{{ expiry_thresholds.critical }}d · High &le;{{ expiry_thresholds.high }}d · Warning &le;{{ expiry_thresholds.warning }}d · Upcoming &le;{{ expiry_thresholds.upcoming }}d</dd></div>
+    <div><dt>Max request payload</dt><dd>{{ app_config.max_content_kb }} KB</dd></div>
+    <div><dt>AI Assistant mode</dt><dd>{{ 'Hybrid Python-truth + configured LLM phrasing' if app_config.llm_configured else 'Deterministic Python-grounded rule engine' }}</dd></div>
+  </dl>
+</section>
+{% endblock %}

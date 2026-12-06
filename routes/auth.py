@@ -4,6 +4,7 @@ from flask import (Blueprint, flash, g, redirect, render_template, request, sess
                    url_for)
 
 from database.db import get_db
+from models import preferences as preferences_model
 from services import auth_service
 from services.access_control import login_required
 from services.security import is_safe_redirect_target
@@ -43,7 +44,11 @@ def login():
         session.clear()  # drop any old session data (prevents session fixation)
         session["user_id"] = user["id"]
         session.permanent = True
-        return redirect(next_url or url_for("dashboard.index"))
+        prefs = preferences_model.get_user_preferences(get_db(), user["id"])
+        landing_endpoint = preferences_model.VALID_LANDINGS.get(
+            prefs["default_landing"], ("Overview", "dashboard.index")
+        )[1]
+        return redirect(next_url or url_for(landing_endpoint))
 
     return render_template("login.html", errors={}, username="", next_url=next_url)
 

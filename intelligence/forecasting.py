@@ -64,35 +64,17 @@ def _sample_stdev(values):
     return math.sqrt(variance)
 
 
-def compute_forecast_from_daily_map(daily_map, today=None, facility_name=None,
-                                    medicine_name=None):
-    """Calculate a demand forecast from {date: quantity} observations.
-
-    Only complete 7-day periods ending yesterday (today - 1) are included in the
-    Weighted Moving Average so partial current-day entries or partial starter weeks
-    do not skew weekly totals downward.
-    """
-    today = today or date.today()
-    yesterday = today - timedelta(days=1)
-
-    # Filter observations up to yesterday for complete-week evaluation, while keeping
-    # total observed history up to today for summary reporting.
-    all_records = {d: q for d, q in daily_map.items() if d <= today}
-    records_to_yesterday = {d: q for d, q in daily_map.items() if d <= yesterday}
-
-    # Build the 3 candidate 7-day windows ending yesterday:
-    # W1 = oldest [yesterday-20 .. yesterday-14]
-    # W2 = middle [yesterday-13 .. yesterday-7]
-    # W3 = most recent [yesterday-6 .. yesterday]
+def _build_windows(records_to_anchor, anchor_end):
+    """Build 3 consecutive 7-day windows ending on anchor_end."""
     windows = []
     for idx, label in enumerate(("Week 1 (oldest)", "Week 2 (middle)", "Week 3 (recent)")):
         days_back_end = (2 - idx) * DAYS_PER_WEEK
-        end_day = yesterday - timedelta(days=days_back_end)
+        end_day = anchor_end - timedelta(days=days_back_end)
         start_day = end_day - timedelta(days=DAYS_PER_WEEK - 1)
         recorded_days = [
-            records_to_yesterday[start_day + timedelta(days=offset)]
+            records_to_anchor[start_day + timedelta(days=offset)]
             for offset in range(DAYS_PER_WEEK)
-            if (start_day + timedelta(days=offset)) in records_to_yesterday
+            if (start_day + timedelta(days=offset)) in records_to_anchor
         ]
         is_complete = len(recorded_days) == DAYS_PER_WEEK
         windows.append({
@@ -104,15 +86,45 @@ def compute_forecast_from_daily_map(daily_map, today=None, facility_name=None,
             "total": sum(recorded_days) if is_complete else None,
             "observed_partial_total": sum(recorded_days),
         })
+    return windows
 
-    # Determine contiguous trailing complete weeks (starting from most recent W3 backwards).
-    # An incomplete current/recent week must not be treated as a full 7-day period.
-    complete_weeks = []
+
+def _trailing_complete(windows):
+    complete = []
     for w in reversed(windows):
         if w["is_complete"]:
-            complete_weeks.insert(0, w)
+            complete.insert(0, w)
         else:
             break
+    return complete
+
+
+def compute_forecast_from_daily_map(daily_map, today=None, facility_name=None,
+                                    medicine_name=None):
+    """Calculate a demand forecast from {date: quantity} observations.
+
+    Uses complete 7-day periods ending yesterday (today - 1). If yesterday has
+    not been logged yet (latest observation within 2 days of yesterday) and
+    anchoring at that latest observation yields complete 7-day periods, uses
+    those complete periods without treating unlogged days as zero.
+    """
+    today = today or date.today()
+    yesterday = today - timedelta(days=1)
+
+    all_records = {d: q for d, q in daily_map.items() if d <= today}
+    records_to_yesterday = {d: q for d, q in daily_map.items() if d <= yesterday}
+
+    windows = _build_windows(records_to_yesterday, yesterday)
+    complete_weeks = _trailing_complete(windows)
+
+    if not complete_weeks and records_to_yesterday:
+        latest_obs = max(records_to_yesterday)
+        if 0 < (yesterday - latest_obs).days <= 2:
+            alt_windows = _build_windows(records_to_yesterday, latest_obs)
+            alt_complete = _trailing_complete(alt_windows)
+            if alt_complete:
+                windows = alt_windows
+                complete_weeks = alt_complete
 
     total_recorded_days = len(all_records)
     total_recorded_units = sum(all_records.values()) if all_records else 0

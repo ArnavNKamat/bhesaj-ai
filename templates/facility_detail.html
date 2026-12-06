@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% from "_macros.html" import risk_badge, delivery_badge %}
+{% block title %}{{ facility.name }}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>{{ facility.name }}</h1>
+    <p class="muted">
+      {{ facility.code }} · {{ facility.town or facility.district }}, {{ facility.district }} · {{ facility_types[facility.facility_type] }}
+      {% if summary %}
+      · {{ summary.hours_display }}
+      <span class="badge {% if summary.open_status == 'open_24h' %}badge-ok{% elif summary.open_status == 'open' %}badge-info{% else %}badge-neutral{% endif %}">{{ summary.open_status_label }}</span>
+      {% endif %}
+    </p>
+    {% if facility.address or facility.phone or facility.email %}
+    <p class="small">
+      {% if facility.address %}{{ facility.address }}{% endif %}
+      {% if facility.phone %} · <a class="link-action" href="tel:{{ facility.phone|replace(' ', '') }}">Tel: {{ facility.phone }}</a>{% endif %}
+      {% if facility.email %} · <a class="link-action" href="mailto:{{ facility.email }}">Email: {{ facility.email }}</a>{% endif %}
+    </p>
+    {% endif %}
+  </div>
+  <div class="header-actions">
+    <a class="btn btn-light" href="{{ url_for('inventory.index', facility_id=facility.id) }}">Filter inventory</a>
+    <a class="btn btn-light" href="{{ url_for('analytics.forecasting', facility_id=facility.id) }}">Forecasting</a>
+    <a class="btn btn-light" href="{{ url_for('analytics.stockout', facility_id=facility.id) }}">Stockout risk</a>
+    <a class="btn btn-light" href="{{ url_for('analytics.expiry', facility_id=facility.id) }}">Expiry risk</a>
+    <a class="btn btn-light" href="{{ url_for('pharmacies.index') }}">Pharmacies directory</a>
+    <a class="btn btn-primary" href="{{ url_for('facilities.index') }}">All facilities</a>
+  </div>
+</header>
+
+{% if facility.image_url or (summary and summary.missing_medicines) %}
+<section class="panel facility-hero-panel">
+  <div class="facility-hero-grid">
+    {% if facility.image_url %}
+    <img class="facility-hero-photo" src="{{ facility.image_url }}" alt="{{ facility.name }}">
+    {% endif %}
+    {% if needed_items %}
+    <div class="missing-meds-box">
+      <h3>Medicines needed here ({{ needed_items|length }})</h3>
+      <p class="muted small">Out-of-stock or below-threshold medicines that may need transfer, procurement, or customer redirection.</p>
+      <div class="missing-med-pills">
+        {% for item in needed_items %}
+        <span class="missing-med-pill">
+          {{ item.medicine_name }}:
+          {% if item.need_type == 'out_of_stock' %}Out of stock{% else %}Low ({{ item.units }}/{{ item.threshold }}){% endif %}
+        </span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+{% if summary %}
+<section class="cards cards-4">
+  <div class="card stat">
+    <div class="stat-label">Medicines stocked</div>
+    <div class="stat-value">{{ summary.medicines_stocked }}</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Usable inventory units</div>
+    <div class="stat-value">{{ "{:,}".format(summary.total_units) }}</div>
+  </div>
+  <div class="card stat {% if summary.critical_alerts %}stat-alert{% endif %}">
+    <div class="stat-label">Critical stockouts</div>
+    <div class="stat-value">{{ summary.critical_alerts }}</div>
+  </div>
+  <div class="card stat {% if summary.expiry_alerts %}stat-warn{% endif %}">
+    <div class="stat-label">Expiry alerts (&le;30d)</div>
+    <div class="stat-value">{{ summary.expiry_alerts }}</div>
+  </div>
+</section>
+{% endif %}
+
+<section class="panel">
+  <h2>Stockout risk outlook</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Medicine</th><th class="num">Usable</th><th class="num">Daily forecast</th><th class="num">Days left</th><th>Risk</th><th>Explanation</th></tr></thead>
+      <tbody>
+      {% for s in stockouts %}
+        <tr>
+          <td>{{ s.medicine_name }}</td>
+          <td class="num">{{ s.usable_stock }} {{ s.unit }}s</td>
+          <td class="num">{{ "%.2f"|format(s.daily_demand) }}</td>
+          <td class="num">{% if s.days_remaining is not none %}{{ s.days_remaining }}{% else %}—{% endif %}</td>
+          <td>{{ risk_badge(s.risk_level) }}</td>
+          <td class="small">{{ s.explanation }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="empty">No active stockout data for this facility.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Medicines available at {{ facility.name }} ({{ stocked_items|length }})</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Code</th><th>Medicine</th><th class="num">Usable stock</th>
+          <th class="num">Threshold</th><th>Status</th><th>Next expiry</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for item in stocked_items %}
+        <tr>
+          <td>{{ item.medicine_code }}</td>
+          <td>{{ item.medicine_name }}</td>
+          <td class="num">{{ "{:,}".format(item.units) }} {{ item.unit }}s</td>
+          <td class="num">{{ item.threshold }}</td>
+          <td>
+            <span class="badge {% if item.level == 'critical' %}badge-critical{% elif item.level == 'low' %}badge-low{% else %}badge-ok{% endif %}">
+              {% if item.level == 'ok' %}Healthy{% elif item.level == 'low' %}Low — Needs restock{% else %}Critical{% endif %}
+            </span>
+          </td>
+          <td>{{ item.next_expiry or '—' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="empty">No stocked medicines currently recorded at this location.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel" id="pharmacy-contact-section">
+  <div class="contact-panel-grid">
+    <div>
+      <h2>Contact {{ facility.name }}</h2>
+      <p class="muted small">
+        {% if facility.phone %}<a class="link-action" href="tel:{{ facility.phone|replace(' ', '') }}">Call {{ facility.phone }}</a>{% endif %}
+        {% if facility.phone and facility.email %} · {% endif %}
+        {% if facility.email %}<a class="link-action" href="mailto:{{ facility.email }}">Email {{ facility.email }}</a>{% endif %}
+      </p>
+      <form id="pharmacy-contact-form" class="map-request-form" data-fixed-facility-id="{{ facility.id }}">
+        <div class="filter-grid">
+          <div>
+            <label for="contact-method">Contact method</label>
+            <select id="contact-method">
+              <option value="email">Email</option>
+              <option value="phone">Phone call note</option>
+              <option value="message">In-app message</option>
+            </select>
+          </div>
+          <div>
+            <label for="contact-medicine-id">Medicine (optional)</label>
+            <select id="contact-medicine-id">
+              <option value="">General inquiry</option>
+              {% for item in stocked_items %}
+              <option value="{{ item.medicine_id }}">{{ item.medicine_name }} ({{ item.units }} in stock)</option>
+              {% endfor %}
+              {% for item in needed_items %}
+              {% if item.need_type == 'out_of_stock' %}
+              <option value="{{ item.medicine_id }}">{{ item.medicine_name }} (Needed / Out)</option>
+              {% endif %}
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <label for="contact-subject">Subject</label>
+        <input id="contact-subject" type="text" maxlength="160" placeholder="e.g. Confirm availability / pickup" required>
+        <label for="contact-message">Message</label>
+        <textarea id="contact-message" rows="3" maxlength="1000" placeholder="Enter your request or contact note..." required></textarea>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary btn-sm">Send inquiry</button>
+        </div>
+        <div id="pharmacy-contact-feedback" hidden></div>
+      </form>
+    </div>
+
+    <div>
+      <h2>Recent contact log ({{ inquiries|length }})</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Channel</th><th>Sender</th><th>Subject &amp; detail</th><th>Logged</th></tr></thead>
+          <tbody id="pharmacy-inquiries-tbody">
+          {% for inq in inquiries %}
+            <tr>
+              <td><span class="badge badge-info">{{ inq.contact_method }}</span></td>
+              <td class="small">{{ inq.sender_name }}</td>
+              <td class="small"><strong>{{ inq.subject }}</strong><br>{{ inq.message }}</td>
+              <td class="small">{{ inq.created_at }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="empty">No contact inquiries logged yet.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Incoming deliveries</h2>
+  {% if deliveries %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Expected</th><th>Medicine</th><th class="num">Quantity</th><th>Supplier</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for d in deliveries %}
+        <tr>
+          <td>{{ d.expected_date }}</td>
+          <td>{{ d.medicine_name }}</td>
+          <td class="num">{{ d.quantity }} {{ d.unit }}s</td>
+          <td>{{ d.supplier_name }}</td>
+          <td>{{ delivery_badge(d.status) }}</td>
+          <td><a class="link-action" href="{{ url_for('deliveries.detail', delivery_id=d.id) }}">Open</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No pending deliveries for this facility.</p>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts_extra %}
+<script src="{{ url_for('static', filename='js/pharmacies.js', v='20261206c') }}" defer></script>
+{% endblock %}

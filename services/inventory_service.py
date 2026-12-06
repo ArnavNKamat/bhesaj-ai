@@ -139,12 +139,16 @@ def get_inventory_dashboard(db, facility_id=None, category=None, search=None,
 
 
 def create_batch_with_audit(db, facility_id, medicine_id, batch_number, quantity,
-                            received_date, expiry_date, user_id, notes=None):
+                            received_date, expiry_date, user_id, notes=None,
+                            manufacturing_date=None, supplier_name=None):
     """Create a batch and write its opening audit record inside one transaction."""
     with transaction(db):
         batch_id = inventory_model.create_batch(
             db, facility_id, medicine_id, batch_number, quantity,
-            received_date, expiry_date, commit=False,
+            received_date, expiry_date,
+            manufacturing_date=manufacturing_date,
+            supplier_name=supplier_name,
+            commit=False,
         )
         transaction_model.record_transaction(
             db, facility_id, medicine_id, batch_id, user_id,

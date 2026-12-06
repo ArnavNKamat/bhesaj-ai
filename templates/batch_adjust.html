@@ -4,9 +4,10 @@
 {% block content %}
 <header class="page-header">
   <div>
-    <h1>Adjust batch stock</h1>
+    <h1>Adjust Batch Stock</h1>
     <p class="muted">{{ batch.medicine_name }} · Batch {{ batch.batch_number }} · {{ batch.facility_name }}</p>
   </div>
+  <a class="btn btn-light" href="{{ url_for('inventory.batch_detail', batch_id=batch.id) }}">Back to batch</a>
 </header>
 
 <section class="panel narrow">

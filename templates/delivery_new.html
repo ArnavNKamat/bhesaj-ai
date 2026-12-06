@@ -4,9 +4,10 @@
 {% block content %}
 <header class="page-header">
   <div>
-    <h1>Schedule incoming delivery</h1>
+    <h1>Schedule Incoming Delivery</h1>
     <p class="muted">Scheduled deliveries are tracked separately and do not add to usable stock until received.</p>
   </div>
+  <a class="btn btn-light" href="{{ url_for('deliveries.index') }}">Back to deliveries</a>
 </header>
 
 <section class="panel narrow">

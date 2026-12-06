@@ -4,12 +4,13 @@
 {% block content %}
 <header class="page-header">
   <div>
-    <h1>Record medicine consumption</h1>
+    <h1>Record Medicine Consumption</h1>
     <p class="muted">
       Stock is automatically deducted using <strong>FEFO</strong> (earliest valid expiry date first).
       Expired and empty batches are never used.
     </p>
   </div>
+  <a class="btn btn-light" href="{{ url_for('inventory.index') }}">Back to inventory</a>
 </header>
 
 <div class="split-layout">

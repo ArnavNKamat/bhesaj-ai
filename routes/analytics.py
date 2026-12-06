@@ -16,9 +16,11 @@ from intelligence.stockout import (
     RISK_LABELS,
     SAFETY_STOCK_Z,
 )
+from models import medicine as medicine_model
 from routes.inventory import resolve_facility_scope
 from services.access_control import login_required
 from services.analytics_service import build_intelligence_report
+from services.dashboard_service import get_medicine_consumption_series
 
 bp = Blueprint("analytics", __name__, url_prefix="/analytics")
 
@@ -103,14 +105,49 @@ def forecasting():
     ]
     _add_weekly_chart_bars(rows)
 
+    medicines = [dict(r) for r in medicine_model.list_medicines(db, active_only=True)]
+    selected_med_raw = request.args.get("medicine_id", "").strip()
+    valid_med_ids = {m["id"] for m in medicines}
+    if selected_med_raw and selected_med_raw.isdigit() and int(selected_med_raw) in valid_med_ids:
+        selected_med_id = int(selected_med_raw)
+    else:
+        selected_med_id = medicines[0]["id"] if medicines else None
+
+    chart_series = (
+        get_medicine_consumption_series(db, selected_med_id, facility_id=facility_id, days_range=21)
+        if selected_med_id
+        else None
+    )
+
+    selected_projection = None
+    matching_stockouts = [
+        s for s in report["stockouts"]
+        if s["medicine_id"] == selected_med_id
+    ]
+    if matching_stockouts:
+        if facility_id is not None:
+            selected_projection = matching_stockouts[0]
+        else:
+            selected_projection = matching_stockouts[0]
+
     return render_template(
         "analytics_forecasting.html",
         forecasts=rows,
+        stockouts={
+            (s["facility_id"], s["medicine_id"]): s
+            for s in report["stockouts"]
+        },
+        selected_projection=selected_projection,
         facilities=facilities,
+        medicines=medicines,
+        selected_medicine_id=selected_med_id,
+        chart_series=chart_series,
         confidence_labels=CONFIDENCE_LABELS,
         selected_facility_id=facility_id,
         filters={"q": search, "confidence": confidence},
         method_name=METHOD_NAME,
+        lead_time_days=DEFAULT_LEAD_TIME_DAYS,
+        z_score=SAFETY_STOCK_Z,
         today=report["today"],
     )
 
@@ -132,9 +169,22 @@ def stockout():
         and _matches_query(search, r["facility_name"], r["medicine_name"], r["medicine_code"], r["category"])
     ]
 
+    stockout_bars = [
+        {
+            "label": f"{so['medicine_name']} ({so['facility_code']})",
+            "facility_name": so["facility_name"],
+            "medicine_name": so["medicine_name"],
+            "days_remaining": so["days_remaining"],
+            "risk_level": so["risk_level"],
+        }
+        for so in rows
+        if so["days_remaining"] is not None
+    ][:10]
+
     return render_template(
         "analytics_stockout.html",
         stockouts=rows,
+        stockout_bars=stockout_bars,
         facilities=facilities,
         risk_labels=RISK_LABELS,
         selected_facility_id=facility_id,
@@ -165,9 +215,71 @@ def expiry():
         )
     ]
 
+    # Medicine-wise and facility-wise expiry exposure summaries (from real Python output).
+    med_exposure = {}
+    fac_exposure = {}
+    dist_buckets = {
+        "expired": 0, "within_7": 0, "within_15": 0,
+        "within_30": 0, "within_60": 0, "safe": 0,
+    }
+    for e in report["expiries"]:
+        d_left = e["days_until_expiry"]
+        if d_left < 0:
+            dist_buckets["expired"] += 1
+        elif d_left <= 7:
+            dist_buckets["within_7"] += 1
+        elif d_left <= 15:
+            dist_buckets["within_15"] += 1
+        elif d_left <= 30:
+            dist_buckets["within_30"] += 1
+        elif d_left <= 60:
+            dist_buckets["within_60"] += 1
+        else:
+            dist_buckets["safe"] += 1
+
+        if e["days_until_expiry"] <= 60 or (e["estimated_wastage"] or 0) > 0:
+            m_ent = med_exposure.setdefault(e["medicine_id"], {
+                "medicine_name": e["medicine_name"], "category": e["category"],
+                "batches_at_risk": 0, "units_remaining": 0, "estimated_wastage": 0,
+            })
+            m_ent["batches_at_risk"] += 1
+            m_ent["units_remaining"] += e["quantity_remaining"]
+            m_ent["estimated_wastage"] += (e["estimated_wastage"] or 0)
+
+            f_ent = fac_exposure.setdefault(e["facility_id"], {
+                "facility_id": e["facility_id"], "facility_name": e["facility_name"],
+                "batches_at_risk": 0, "units_remaining": 0, "estimated_wastage": 0,
+            })
+            f_ent["batches_at_risk"] += 1
+            f_ent["units_remaining"] += e["quantity_remaining"]
+            f_ent["estimated_wastage"] += (e["estimated_wastage"] or 0)
+
+    med_sorted = sorted(med_exposure.values(), key=lambda x: -x["estimated_wastage"])
+    fac_sorted = sorted(fac_exposure.values(), key=lambda x: -x["estimated_wastage"])
+    expiry_charts = {
+        "distribution": dist_buckets,
+        "by_facility": [
+            {"label": f["facility_name"][:18], "name": f["facility_name"],
+             "wastage": f["estimated_wastage"], "batches": f["batches_at_risk"]}
+            for f in fac_sorted[:8]
+        ],
+        "by_medicine": [
+            {"label": m["medicine_name"][:18], "name": m["medicine_name"],
+             "wastage": m["estimated_wastage"], "batches": m["batches_at_risk"]}
+            for m in med_sorted[:8]
+            if m["estimated_wastage"] > 0 or m["batches_at_risk"] > 0
+        ],
+    }
+
     return render_template(
         "analytics_expiry.html",
         expiries=rows,
+        all_expiries_count=len(report["expiries"]),
+        nearing_30_count=report["kpis"]["batches_nearing_expiry"],
+        wastage_total=report["kpis"]["estimated_wastage_units"],
+        med_exposure=med_sorted,
+        fac_exposure=fac_sorted,
+        expiry_charts=expiry_charts,
         facilities=facilities,
         expiry_risk_labels=EXPIRY_RISK_LABELS,
         selected_facility_id=facility_id,

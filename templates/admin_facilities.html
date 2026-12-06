@@ -2,19 +2,29 @@
 {% from "_macros.html" import field_error %}
 {% block title %}Facilities{% endblock %}
 {% block content %}
-<header class="page-header"><div><h1>Facilities</h1>
-  <p class="muted">Healthcare facilities in the network.</p></div></header>
+<header class="page-header">
+  <div>
+    <h1>Facilities Management</h1>
+    <p class="muted">Healthcare facilities registered in the Goa network.</p>
+  </div>
+  <div class="header-actions">
+    <span class="region-pill">Administration</span>
+    <a class="btn btn-light btn-sm" href="{{ url_for('facilities.index') }}">View Goa Map</a>
+  </div>
+</header>
 
 <section class="panel">
-  <h2>All facilities</h2>
+  <h2>All facilities ({{ facilities|length }})</h2>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Code</th><th>Name</th><th>Type</th><th>District</th><th>Status</th></tr></thead>
+      <thead><tr><th>Code</th><th>Name</th><th>Type</th><th>Hours</th><th>Town</th><th>District</th><th>Status</th></tr></thead>
       <tbody>
       {% for f in facilities %}
         <tr>
           <td>{{ f.code }}</td><td>{{ f.name }}</td>
-          <td>{{ facility_types[f.facility_type] }}</td><td>{{ f.district }}</td>
+          <td>{{ facility_types[f.facility_type] }}</td>
+          <td class="small">{% if f.is_24_hours %}<span class="badge badge-ok">24 Hours</span>{% else %}{{ "%02d:00"|format(f.open_hour) }}–{{ "%02d:00"|format(f.close_hour) }}{% endif %}</td>
+          <td>{{ f.town or '—' }}</td><td>{{ f.district }}</td>
           <td>{% if f.is_active %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge badge-neutral">Inactive</span>{% endif %}</td>
         </tr>
       {% endfor %}
@@ -27,7 +37,7 @@
   <h2>Add facility</h2>
   <form method="post" action="{{ url_for('admin.facilities') }}" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label for="code">Code (e.g. FAC-D)</label>
+    <label for="code">Code (e.g. FAC-D or PHM-D)</label>
     <input id="code" name="code" type="text" maxlength="20" value="{{ form.get('code', '') }}" required>
     {{ field_error(errors, 'code') }}
     <label for="name">Name</label>
@@ -40,6 +50,34 @@
       {% endfor %}
     </select>
     {{ field_error(errors, 'facility_type') }}
+    <label class="toggle-row" for="is_24_hours">
+      <span>Open 24 Hours (24/7 Pharmacy / Hospital)</span>
+      <input id="is_24_hours" name="is_24_hours" type="checkbox" value="1" {% if form.get('is_24_hours') %}checked{% endif %}>
+    </label>
+    <div class="filter-grid">
+      <div>
+        <label for="open_hour">Opening hour (0–23)</label>
+        <input id="open_hour" name="open_hour" type="number" min="0" max="23" value="{{ form.get('open_hour', '8') }}">
+        {{ field_error(errors, 'open_hour') }}
+      </div>
+      <div>
+        <label for="close_hour">Closing hour (1–24)</label>
+        <input id="close_hour" name="close_hour" type="number" min="1" max="24" value="{{ form.get('close_hour', '20') }}">
+        {{ field_error(errors, 'close_hour') }}
+      </div>
+    </div>
+    <label for="town">Town <span class="muted small">(optional)</span></label>
+    <input id="town" name="town" type="text" maxlength="80" value="{{ form.get('town', '') }}">
+    {{ field_error(errors, 'town') }}
+    <label for="address">Street address <span class="muted small">(optional)</span></label>
+    <input id="address" name="address" type="text" maxlength="240" value="{{ form.get('address', '') }}">
+    {{ field_error(errors, 'address') }}
+    <label for="phone">Phone <span class="muted small">(optional)</span></label>
+    <input id="phone" name="phone" type="text" maxlength="40" value="{{ form.get('phone', '') }}">
+    {{ field_error(errors, 'phone') }}
+    <label for="email">Email <span class="muted small">(optional)</span></label>
+    <input id="email" name="email" type="email" maxlength="120" value="{{ form.get('email', '') }}">
+    {{ field_error(errors, 'email') }}
     <label for="district">District</label>
     <input id="district" name="district" type="text" maxlength="80" value="{{ form.get('district', '') }}" required>
     {{ field_error(errors, 'district') }}

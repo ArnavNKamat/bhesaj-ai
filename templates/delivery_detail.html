@@ -25,7 +25,7 @@
     </div>
     <div><dt>Associated batch</dt>
       <dd>{% if delivery.batch_id %}
-        <a href="{{ url_for('inventory.batch_detail', batch_id=delivery.batch_id) }}">{{ delivery.batch_number }}</a>
+        <a class="link-action" href="{{ url_for('inventory.batch_detail', batch_id=delivery.batch_id) }}">{{ delivery.batch_number }}</a>
         (exp. {{ delivery.batch_expiry_date }})
       {% else %}Not yet assigned{% endif %}</dd>
     </div>

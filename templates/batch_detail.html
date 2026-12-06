@@ -43,9 +43,12 @@
   <h2>Batch metadata</h2>
   <dl class="detail-grid">
     <div><dt>Medicine</dt><dd>{{ batch.medicine_name }} ({{ batch.medicine_code }}) — {{ batch.generic_name }}</dd></div>
+    <div><dt>Strength &amp; Form</dt><dd>{{ batch.strength or '—' }} · {{ batch.dosage_form or batch.unit }}</dd></div>
     <div><dt>Category</dt><dd>{{ batch.category }}</dd></div>
-    <div><dt>Facility</dt><dd>{{ batch.facility_name }} ({{ batch.facility_code }}, {{ batch.district }})</dd></div>
+    <div><dt>Facility</dt><dd>{{ batch.facility_name }} ({{ batch.facility_code }}, {{ batch.town or batch.district }})</dd></div>
     <div><dt>Batch number</dt><dd>{{ batch.batch_number }}</dd></div>
+    <div><dt>Supplier</dt><dd>{{ batch.supplier_name or '—' }}</dd></div>
+    <div><dt>Manufacturing date</dt><dd>{{ batch.manufacturing_date or '—' }}</dd></div>
     <div><dt>Date received</dt><dd>{{ batch.received_date }}</dd></div>
     <div><dt>Expiry date</dt><dd>{{ batch.expiry_date }}</dd></div>
   </dl>

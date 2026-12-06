@@ -16,6 +16,7 @@ FACILITY_TYPES = {
     "community_health_centre": "Community Health Centre",
     "primary_health_centre": "Primary Health Centre",
     "clinic": "Clinic",
+    "pharmacy": "Pharmacy",
 }
 MEDICINE_UNITS = ["tablet", "capsule", "vial", "sachet", "inhaler", "bottle", "ampoule", "tube"]
 
@@ -138,11 +139,52 @@ def validate_new_facility(form):
     code = _code(form, "code", "Facility code", errors)
     name = _text(form, "name", "Name", errors, 2, 120)
     district = _text(form, "district", "District", errors, 2, 80)
+    town = _optional_text(form, "town", "Town", errors, max_len=80)
+    address = _optional_text(form, "address", "Address", errors, max_len=240)
+    phone = _optional_text(form, "phone", "Phone", errors, max_len=40)
+    email = _optional_text(form, "email", "Email", errors, max_len=120)
+    if email and ("@" not in email or "." not in email.split("@", 1)[-1]):
+        errors["email"] = "Enter a valid contact email address."
+    image_url = _optional_text(form, "image_url", "Photo URL", errors, max_len=240)
+    if image_url and not image_url.startswith("/static/"):
+        errors["image_url"] = "Photo URL must reference a local /static/ image asset."
     facility_type = form.get("facility_type") or ""
     if facility_type not in FACILITY_TYPES:
         errors["facility_type"] = "Choose a valid facility type."
-    return {"code": code, "name": name, "district": district,
-            "facility_type": facility_type}, errors
+
+    is_24_hours = form.get("is_24_hours") in ("1", "true", "on", "yes", True)
+    if is_24_hours:
+        open_hour, close_hour = 0, 24
+    else:
+        open_raw = (form.get("open_hour") or "8").strip()
+        close_raw = (form.get("close_hour") or "20").strip()
+        if not open_raw.isdigit() or not 0 <= int(open_raw) <= 23:
+            errors["open_hour"] = "Opening hour must be between 0 and 23."
+            open_hour = 8
+        else:
+            open_hour = int(open_raw)
+        if not close_raw.isdigit() or not 1 <= int(close_raw) <= 24:
+            errors["close_hour"] = "Closing hour must be between 1 and 24."
+            close_hour = 20
+        else:
+            close_hour = int(close_raw)
+        if not errors.get("open_hour") and not errors.get("close_hour") and open_hour == close_hour:
+            errors["close_hour"] = "Closing hour must differ from opening hour unless marked 24 hours."
+
+    return {
+        "code": code,
+        "name": name,
+        "district": district,
+        "town": town,
+        "address": address,
+        "phone": phone,
+        "email": email,
+        "image_url": image_url,
+        "facility_type": facility_type,
+        "is_24_hours": 1 if is_24_hours else 0,
+        "open_hour": open_hour,
+        "close_hour": close_hour,
+    }, errors
 
 
 def validate_new_medicine(form):
@@ -151,13 +193,16 @@ def validate_new_medicine(form):
     code = _code(form, "code", "Medicine code", errors)
     name = _text(form, "name", "Name", errors, 2, 120)
     generic_name = _text(form, "generic_name", "Generic name", errors, 2, 120)
+    strength = _optional_text(form, "strength", "Strength", errors, max_len=60)
+    dosage_form = _optional_text(form, "dosage_form", "Dosage form", errors, max_len=60)
     category = _text(form, "category", "Category", errors, 2, 60)
     unit = form.get("unit") or ""
     if unit not in MEDICINE_UNITS:
         errors["unit"] = "Choose a valid unit."
     threshold = _integer(form, "low_stock_threshold", "Low-stock threshold", errors,
                          0, MAX_QUANTITY)
-    return {"code": code, "name": name, "generic_name": generic_name, "category": category,
+    return {"code": code, "name": name, "generic_name": generic_name,
+            "strength": strength, "dosage_form": dosage_form, "category": category,
             "unit": unit, "low_stock_threshold": threshold}, errors
 
 
@@ -178,10 +223,22 @@ def validate_new_batch(form, valid_medicine_ids, today=None):
     if expiry is not None and expiry <= today:
         errors["expiry_date"] = "Expiry date must be in the future."
 
+    mfg_raw = (form.get("manufacturing_date") or "").strip()
+    manufacturing_date = None
+    if mfg_raw:
+        mfg = _date(form, "manufacturing_date", "Manufacturing date", errors)
+        if mfg is not None and mfg > today:
+            errors["manufacturing_date"] = "Manufacturing date cannot be in the future."
+        elif mfg is not None:
+            manufacturing_date = mfg.isoformat()
+
+    supplier_name = _optional_text(form, "supplier_name", "Supplier", errors, max_len=120)
     notes = _optional_text(form, "notes", "Notes", errors)
 
     return {"medicine_id": medicine_id, "batch_number": batch_number, "quantity": quantity,
-            "expiry_date": expiry.isoformat() if expiry else None, "notes": notes}, errors
+            "expiry_date": expiry.isoformat() if expiry else None,
+            "manufacturing_date": manufacturing_date, "supplier_name": supplier_name,
+            "notes": notes}, errors
 
 
 def validate_admin_new_batch(form, valid_medicine_ids, valid_facility_ids, today=None):
@@ -354,3 +411,81 @@ def validate_delivery_status(form):
         errors["status"] = "Choose a valid delivery status."
     notes = _optional_text(form, "notes", "Notes", errors)
     return {"status": status, "notes": notes}, errors
+
+
+def validate_profile_update(form):
+    """Validate updating the signed-in user's display name."""
+    errors = {}
+    full_name = _text(form, "full_name", "Display name", errors, 2, 100)
+    return {"full_name": full_name}, errors
+
+
+def validate_password_change(form):
+    """Validate current, new, and confirmation password fields."""
+    errors = {}
+    current_password = form.get("current_password") or ""
+    new_password = form.get("new_password") or ""
+    confirm_password = form.get("confirm_password") or ""
+
+    if not current_password:
+        errors["current_password"] = "Enter your current password."
+    if not MIN_PASSWORD_LENGTH <= len(new_password) <= MAX_PASSWORD_LENGTH:
+        errors["new_password"] = (
+            f"New password must be {MIN_PASSWORD_LENGTH}-{MAX_PASSWORD_LENGTH} characters."
+        )
+    elif new_password == current_password:
+        errors["new_password"] = "New password must differ from your current password."
+    if confirm_password != new_password:
+        errors["confirm_password"] = "Password confirmation does not match."
+
+    return {
+        "current_password": current_password,
+        "new_password": new_password,
+    }, errors
+
+
+def validate_preferences_form(form, section="preferences"):
+    """Validate persisted workspace appearance, notification, or widget preferences."""
+    from models.preferences import (
+        DEFAULT_WIDGETS,
+        NOTIFICATION_FIELDS,
+        VALID_DENSITIES,
+        VALID_LANDINGS,
+        VALID_PREFERRED_DAYS,
+        VALID_THEMES,
+    )
+
+    errors = {}
+    clean = {}
+
+    if section == "preferences":
+        theme = (form.get("theme") or "light").strip().lower()
+        density = (form.get("density") or "comfortable").strip().lower()
+        default_landing = (form.get("default_landing") or "dashboard").strip().lower()
+        days_raw = str(form.get("preferred_days") or "21").strip()
+
+        if theme not in VALID_THEMES:
+            errors["theme"] = "Choose light, dark, or system theme."
+        if density not in VALID_DENSITIES:
+            errors["density"] = "Choose comfortable or compact density."
+        if default_landing not in VALID_LANDINGS:
+            errors["default_landing"] = "Choose a valid landing workspace."
+        if not days_raw.isdigit() or int(days_raw) not in VALID_PREFERRED_DAYS:
+            errors["preferred_days"] = "Choose 7, 14, 21, or 30 days."
+
+        if not errors:
+            clean["theme"] = theme
+            clean["density"] = density
+            clean["default_landing"] = default_landing
+            clean["preferred_days"] = int(days_raw)
+    elif section == "notifications":
+        for field in NOTIFICATION_FIELDS:
+            clean[field] = form.get(field) in ("1", "true", "on", "yes", True)
+    elif section == "widgets":
+        clean["widgets"] = {
+            key: form.get(f"widget_{key}") in ("1", "true", "on", "yes", True)
+            for key in DEFAULT_WIDGETS
+        }
+
+    return clean, errors
+

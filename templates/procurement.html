@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "_macros.html" import risk_badge, delivery_badge %}
+{% block title %}Procurement Planning{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Procurement &amp; Replenishment Planning</h1>
+    <p class="muted">Items requiring replenishment attention and active incoming deliveries · as of {{ today }}</p>
+  </div>
+  <div class="header-actions">
+    <a class="btn btn-primary" href="{{ url_for('deliveries.index') }}">Manage deliveries</a>
+    {% if g.user['role'] in (ROLE_ADMIN, ROLE_FACILITY_MANAGER) %}
+    <a class="btn btn-light" href="{{ url_for('deliveries.new_delivery') }}">Schedule delivery</a>
+    {% endif %}
+  </div>
+</header>
+
+{% if facilities %}
+<form method="get" action="{{ url_for('workspace.procurement') }}" class="panel filter-panel" data-auto-filter>
+  <div class="filter-grid">
+    <div>
+      <label for="facility_id">Filter by facility</label>
+      <select id="facility_id" name="facility_id">
+        <option value="">All Goa facilities</option>
+        {% for f in facilities %}
+        <option value="{{ f.id }}" {% if f.id == selected_facility_id %}selected{% endif %}>{{ f.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary btn-sm" data-hide-when-js>Apply</button>
+    <a class="btn btn-light btn-sm" href="{{ url_for('workspace.procurement') }}" data-reset-filters>Reset filters</a>
+  </div>
+</form>
+{% endif %}
+
+<div id="auto-filter-results">
+  <section class="panel">
+    <h2>Items needing replenishment ({{ needs|length }})</h2>
+    {% if needs %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Facility</th><th>Medicine</th><th class="num">Usable</th><th class="num">Daily demand</th><th class="num">Safety stock</th><th>Stockout risk</th><th>Explanation</th></tr></thead>
+        <tbody>
+        {% for n in needs %}
+          <tr>
+            <td>{{ n.facility_name }}</td>
+            <td>{{ n.medicine_name }}</td>
+            <td class="num">{{ n.usable_stock }} {{ n.unit }}s</td>
+            <td class="num">{{ "%.2f"|format(n.daily_demand) }}</td>
+            <td class="num">{% if n.safety_stock is not none %}{{ "%.1f"|format(n.safety_stock) }}{% else %}—{% endif %}</td>
+            <td>{{ risk_badge(n.risk_level) }}</td>
+            <td class="small">{{ n.explanation }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">No items currently breach safety stock or critical/high thresholds.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Incoming supplier deliveries ({{ incoming|length }})</h2>
+    {% if incoming %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Expected</th><th>Facility</th><th>Medicine</th><th>Supplier</th><th class="num">Quantity</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>
+        {% for d in incoming %}
+          <tr>
+            <td>{{ d.expected_date }}</td>
+            <td>{{ d.facility_name }}</td>
+            <td>{{ d.medicine_name }}</td>
+            <td>{{ d.supplier_name }}</td>
+            <td class="num">{{ d.quantity }} {{ d.unit }}s</td>
+            <td>{{ delivery_badge(d.status) }}</td>
+            <td><a class="link-action" href="{{ url_for('deliveries.detail', delivery_id=d.id) }}">View / Receive</a></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">No pending incoming deliveries.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

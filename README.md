@@ -63,10 +63,10 @@ The seed script creates these accounts. All share one password for local demos:
 | Username | Role | Sees |
 |---|---|---|
 | `admin` | Administrator | Everything, plus Users / Facilities / Medicines pages |
-| `manager.a` | Facility Manager | Riverside Community Health Centre only (can add batches) |
-| `manager.b` | Facility Manager | Hillview District Hospital only |
-| `manager.c` | Facility Manager | Lakeshore Primary Health Centre only |
-| `coordinator` | Supply Coordinator | Network-wide inventory |
+| `manager.a` | Facility Manager | Panaji Central Health Centre only (can add batches) |
+| `manager.b` | Facility Manager | Margao District Health Centre only |
+| `manager.c` | Facility Manager | Ponda Primary Health Centre only |
+| `coordinator` | Supply Coordinator | Goa network-wide inventory & intelligence |
 
 Default password: `BhesajDemo@2026`. To use a different one, set `BHESAJ_DEMO_PASSWORD` in
 `.env` before running `python -m database.seed --reset`. These are demonstration accounts only —
@@ -96,6 +96,14 @@ create your own users and never reuse this password anywhere real.
   into a new or existing batch inside a transaction, and block duplicate receipts.
 - **Append-only Audit Log** (`/inventory/history`) — records user, facility, medicine, batch,
   transaction type, previous/new quantities, delta and notes in `inventory_transactions`.
+- **Overview Dashboard & Chart APIs** (`/dashboard`, `/api/dashboard/charts`,
+  `/api/dashboard/medicine-series/<id>`) — Goa network KPIs, inventory health doughnut,
+  historical vs. forecasted medicine consumption line chart, stockout risk bars, expiry
+  window distribution, facility comparison, surplus-shortage matches, and recent alerts.
+- **Facilities, Reports & Workspaces** — Goa North/South facility network overview and
+  drilldowns (`/facilities/`), 5 role-scoped reports with CSV export (`/reports/`), read-only
+  redistribution preview (`/redistribution/`), procurement planning (`/procurement/`), and
+  settings (`/settings/`).
 - **Predictive Intelligence (`/analytics/`)** — read-only decision-support views for
   demand forecasting (`/analytics/forecasting`), stockout risk (`/analytics/stockout`), and
   batch expiry wastage (`/analytics/expiry`), strictly scoped by role and facility.
@@ -126,19 +134,23 @@ bhesaj-ai/
 ├── models/                 SQL queries (parameterized), one file per area
 │   ├── user.py  facility.py  medicine.py  inventory.py  delivery.py  transaction.py
 ├── routes/                 Flask blueprints
-│   ├── auth.py  dashboard.py  inventory.py  deliveries.py  analytics.py  admin.py  health.py
+│   ├── auth.py  dashboard.py  inventory.py  deliveries.py  analytics.py
+│   └── facilities.py  reports.py  workspace.py  admin.py  health.py
 ├── services/               Logic shared by the routes
 │   ├── auth_service.py     Password hashing and login check
 │   ├── access_control.py   @login_required and @roles_required
 │   ├── security.py         CSRF token + safe-redirect check
 │   ├── validation.py       Form validation
-│   ├── dashboard_service.py
+│   ├── dashboard_service.py  KPIs, charts, facility comparison, alerts
 │   ├── inventory_service.py  Dashboard KPIs, FEFO consumption, batch edits/adjustments
 │   ├── delivery_service.py   Transactional delivery receipt and status updates
-│   └── analytics_service.py  Bulk-loaded orchestration for Modules A, B, and C
+│   ├── analytics_service.py  Bulk-loaded orchestration for Modules A, B, and C
+│   ├── facilities_service.py Goa district network overview & facility drilldown
+│   └── reports_service.py    Report builders & formula-safe CSV export
 ├── templates/              Jinja2 HTML pages
-├── static/css/style.css
-├── static/js/app.js        Password show/hide and table search
+├── static/css/style.css    Deep-navy & teal SaaS dashboard styles
+├── static/js/app.js        Password toggle, table search, confirmations, batch modal
+├── static/js/charts.js     CSP-safe local Canvas chart renderers
 └── tests/                  pytest suite
 ```
 

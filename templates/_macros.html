@@ -51,3 +51,12 @@
   {% elif conf == 'low' %}<span class="badge badge-low">Low</span>
   {% else %}<span class="badge badge-neutral">Insufficient</span>{% endif %}
 {% endmacro %}
+
+{# Severity pill for priority actions and AI briefings #}
+{% macro severity_badge(level, label=None) %}
+  {% set text = label or (level|capitalize) %}
+  {% if level == 'critical' %}<span class="badge badge-critical">{{ text }}</span>
+  {% elif level in ('high', 'warning') %}<span class="badge badge-low">{{ text }}</span>
+  {% elif level == 'healthy' %}<span class="badge badge-ok">{{ text }}</span>
+  {% else %}<span class="badge badge-info">{{ text }}</span>{% endif %}
+{% endmacro %}

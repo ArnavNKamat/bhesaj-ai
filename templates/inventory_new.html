@@ -4,12 +4,13 @@
 {% block content %}
 <header class="page-header">
   <div>
-    <h1>Add inventory batch</h1>
+    <h1>Add Inventory Batch</h1>
     <p class="muted">
       {% if is_admin_form %}Create a batch for any active facility.
       {% else %}Recording stock received at {{ g.user['facility_name'] }}.{% endif %}
     </p>
   </div>
+  <a class="btn btn-light" href="{{ url_for('inventory.index') }}">Back to inventory</a>
 </header>
 
 <section class="panel narrow">
@@ -54,6 +55,16 @@
     <input id="expiry_date" name="expiry_date" type="date" min="{{ tomorrow }}"
            value="{{ form.get('expiry_date', '') }}" required>
     {{ field_error(errors, 'expiry_date') }}
+
+    <label for="manufacturing_date">Manufacturing date <span class="muted small">(optional)</span></label>
+    <input id="manufacturing_date" name="manufacturing_date" type="date"
+           value="{{ form.get('manufacturing_date', '') }}">
+    {{ field_error(errors, 'manufacturing_date') }}
+
+    <label for="supplier_name">Supplier <span class="muted small">(optional)</span></label>
+    <input id="supplier_name" name="supplier_name" type="text" maxlength="120"
+           value="{{ form.get('supplier_name', '') }}">
+    {{ field_error(errors, 'supplier_name') }}
 
     <label for="notes">Notes <span class="muted small">(optional)</span></label>
     <input id="notes" name="notes" type="text" maxlength="500"

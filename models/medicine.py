@@ -22,12 +22,14 @@ def list_categories(db):
     return [row["category"] for row in rows]
 
 
-def create_medicine(db, code, name, generic_name, category, unit, low_stock_threshold):
+def create_medicine(db, code, name, generic_name, category, unit, low_stock_threshold,
+                    strength=None, dosage_form=None):
     """Insert a medicine. Raises sqlite3.IntegrityError if the code already exists."""
     cursor = db.execute(
-        "INSERT INTO medicines (code, name, generic_name, category, unit, low_stock_threshold)"
-        " VALUES (?, ?, ?, ?, ?, ?)",
-        (code, name, generic_name, category, unit, low_stock_threshold),
+        "INSERT INTO medicines (code, name, generic_name, strength, dosage_form,"
+        " category, unit, low_stock_threshold) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (code, name, generic_name, strength, dosage_form, category, unit,
+         low_stock_threshold),
     )
     db.commit()
     return cursor.lastrowid

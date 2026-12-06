@@ -25,6 +25,8 @@ bp = Blueprint("admin", __name__, url_prefix="/admin")
 def users():
     db = get_db()
     facilities = facility_model.list_facilities(db, active_only=True)
+    pharmacies = [f for f in facilities if f["facility_type"] == "pharmacy"]
+    centres = [f for f in facilities if f["facility_type"] != "pharmacy"]
     errors, form, status = {}, {}, 200
 
     if request.method == "POST":
@@ -43,8 +45,8 @@ def users():
         status = 400
 
     return render_template("admin_users.html", users=user_model.list_users(db),
-                           facilities=facilities, roles=ROLE_LABELS, errors=errors,
-                           form=form), status
+                           facilities=facilities, pharmacies=pharmacies, centres=centres,
+                           roles=ROLE_LABELS, errors=errors, form=form), status
 
 
 @bp.route("/facilities", methods=["GET", "POST"])
@@ -58,8 +60,21 @@ def facilities():
         clean, errors = validate_new_facility(form)
         if not errors:
             try:
-                facility_model.create_facility(db, clean["code"], clean["name"],
-                                               clean["facility_type"], clean["district"])
+                facility_model.create_facility(
+                    db,
+                    clean["code"],
+                    clean["name"],
+                    clean["facility_type"],
+                    clean["district"],
+                    town=clean.get("town"),
+                    address=clean.get("address"),
+                    phone=clean.get("phone"),
+                    email=clean.get("email"),
+                    image_url=clean.get("image_url"),
+                    is_24_hours=clean["is_24_hours"],
+                    open_hour=clean["open_hour"],
+                    close_hour=clean["close_hour"],
+                )
             except sqlite3.IntegrityError:
                 errors["code"] = "That facility code already exists."
             else:
@@ -85,7 +100,8 @@ def medicines():
             try:
                 medicine_model.create_medicine(
                     db, clean["code"], clean["name"], clean["generic_name"],
-                    clean["category"], clean["unit"], clean["low_stock_threshold"])
+                    clean["category"], clean["unit"], clean["low_stock_threshold"],
+                    strength=clean.get("strength"), dosage_form=clean.get("dosage_form"))
             except sqlite3.IntegrityError:
                 errors["code"] = "That medicine code already exists."
             else:

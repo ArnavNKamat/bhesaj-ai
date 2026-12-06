@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% block title %}Goa Healthcare Network{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
+{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Goa Healthcare Network</h1>
+    <p class="muted">
+      All health centres &amp; pharmacies · real-time operating hours · as of {{ today }} ·
+      <span class="live-clock-pill" id="map-live-clock">
+        {% if selected_at_hour %}Preview {{ effective_time }}{% else %}Live {{ effective_time }}{% endif %} ·
+        {{ kpis.open_now_count }} open ({{ kpis.open_pharmacies_count }} pharmacies)
+      </span>
+    </p>
+  </div>
+  {% if g.user['role'] == ROLE_ADMIN %}
+  <a class="btn btn-primary" href="{{ url_for('admin.facilities') }}">Manage facilities</a>
+  {% endif %}
+</header>
+
+<section class="cards cards-6" aria-label="Facility summary">
+  <div class="card stat">
+    <div class="stat-label">Total locations</div>
+    <div class="stat-value" id="fac-stat-total">{{ kpis.total_facilities }}</div>
+    <div class="stat-sub">Facilities &amp; pharmacies</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Pharmacies</div>
+    <div class="stat-value" id="fac-stat-pharmacies">{{ kpis.pharmacies_count }}</div>
+    <div class="stat-sub">24h &amp; daytime dispensaries</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Open now</div>
+    <div class="stat-value" id="fac-stat-open">{{ kpis.open_now_count }}</div>
+    <div class="stat-sub" id="fac-stat-open-sub">{{ kpis.open_pharmacies_count }} pharmacies · {{ kpis.closed_now_count }} closed</div>
+  </div>
+  <div class="card stat {% if kpis.critical_facilities %}stat-alert{% endif %}">
+    <div class="stat-label">Critical stock</div>
+    <div class="stat-value" id="fac-stat-critical">{{ kpis.critical_facilities }}</div>
+    <div class="stat-sub">Immediate shortage risk</div>
+  </div>
+  <div class="card stat {% if kpis.attention_facilities %}stat-warn{% endif %}">
+    <div class="stat-label">Requiring attention</div>
+    <div class="stat-value" id="fac-stat-attention">{{ kpis.attention_facilities }}</div>
+    <div class="stat-sub">Shortage, low stock or expiry</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Healthy stock</div>
+    <div class="stat-value" id="fac-stat-healthy">{{ kpis.healthy_facilities }}</div>
+    <div class="stat-sub">Within healthy stock levels</div>
+  </div>
+</section>
+
+<section class="panel filter-panel" aria-label="Goa map filters">
+  <div class="filter-grid">
+    <div>
+      <label for="map-facility-search">Search facility, pharmacy or code</label>
+      <input id="map-facility-search" type="search" value="{{ search }}"
+             placeholder="e.g. Panaji, Pharmacy, Margao, PHM">
+    </div>
+    <div>
+      <label for="map-district-filter">Goa district</label>
+      <select id="map-district-filter">
+        <option value="" {% if not selected_district %}selected{% endif %}>All Goa (North &amp; South)</option>
+        <option value="North Goa" {% if selected_district == 'North Goa' %}selected{% endif %}>North Goa</option>
+        <option value="South Goa" {% if selected_district == 'South Goa' %}selected{% endif %}>South Goa</option>
+      </select>
+    </div>
+    <div>
+      <label for="map-type-filter">Location type</label>
+      <select id="map-type-filter">
+        <option value="" {% if not selected_type %}selected{% endif %}>All locations (Centres &amp; Pharmacies)</option>
+        <option value="pharmacy" {% if selected_type == 'pharmacy' %}selected{% endif %}>Pharmacies only</option>
+        <option value="health_centre" {% if selected_type == 'health_centre' %}selected{% endif %}>Hospitals, CHCs &amp; PHCs</option>
+      </select>
+    </div>
+    <div>
+      <label for="map-availability-filter">Availability</label>
+      <select id="map-availability-filter">
+        <option value="" {% if not selected_availability %}selected{% endif %}>All hours (Open &amp; Closed)</option>
+        <option value="open" {% if selected_availability == 'open' %}selected{% endif %}>Open right now</option>
+        <option value="24h" {% if selected_availability == '24h' %}selected{% endif %}>Open 24 hours</option>
+        <option value="closed" {% if selected_availability == 'closed' %}selected{% endif %}>Closed now (Queue only)</option>
+      </select>
+    </div>
+    <div>
+      <label for="map-time-preview">Real-time / Shift preview</label>
+      <select id="map-time-preview">
+        <option value="" {% if not selected_at_hour %}selected{% endif %}>Live time ({{ effective_time }})</option>
+        <option value="11" {% if selected_at_hour == '11' %}selected{% endif %}>Daytime (11:00)</option>
+        <option value="19" {% if selected_at_hour == '19' %}selected{% endif %}>Evening (19:00)</option>
+        <option value="23" {% if selected_at_hour == '23' %}selected{% endif %}>Night (23:00 · 24h only)</option>
+        <option value="02" {% if selected_at_hour == '02' %}selected{% endif %}>Late night (02:00 · 24h only)</option>
+      </select>
+    </div>
+    <div class="form-actions">
+      <button type="button" id="map-fit-btn" class="btn btn-light">Reset / Fit Goa</button>
+    </div>
+  </div>
+</section>
+
+<script type="application/json" id="facilities-markers-data">{{ markers|tojson }}</script>
+
+<div class="goa-map-layout">
+  <section class="panel">
+    <div class="panel-header-row">
+      <h2>Interactive Goa facility &amp; pharmacy map</h2>
+      <span class="muted small" id="map-marker-count">{{ markers|length }} facility marker(s) shown · synthetic inventory</span>
+    </div>
+    <div id="map-tile-fallback" class="notice-banner" hidden>
+      External map tiles are temporarily unreachable. Built-in Goa boundaries and facility markers remain interactive below.
+    </div>
+    <div id="goa-map"
+         role="region"
+         aria-label="Interactive Goa healthcare facilities and pharmacies map"
+         data-user-facility-id="{{ user_facility_id or '' }}"></div>
+    <div class="map-legend" aria-label="Facility health and operating status legend">
+      <span class="legend-item"><span class="legend-dot legend-dot-healthy"></span> Healthy (Open)</span>
+      <span class="legend-item"><span class="legend-dot legend-dot-warning"></span> Attention (Open)</span>
+      <span class="legend-item"><span class="legend-dot legend-dot-critical"></span> Critical (Open)</span>
+      <span class="legend-item"><span class="legend-dot legend-dot-pharmacy"></span> Pharmacy (Rx / 24h badge)</span>
+      <span class="legend-item"><span class="legend-dot legend-dot-closed"></span> Closed now (Queued)</span>
+    </div>
+  </section>
+
+  <aside class="panel" id="map-facility-detail" aria-live="polite">
+    <p class="muted">Click any Goa hospital, clinic, or pharmacy marker to inspect stock, live operating hours, and submit an immediate or night-queued medicine request.</p>
+  </aside>
+</div>
+
+<section class="panel" id="medicine-requests-panel" aria-label="Medicine requests and night queue">
+  <div class="panel-header-row">
+    <div>
+      <h2>Medicine requests &amp; closed-facility queue</h2>
+      <p class="muted small">Requests sent to open locations dispatch immediately; requests to closed facilities queue automatically until opening time.</p>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="requests-refresh-btn" class="btn btn-light btn-sm">Refresh queue</button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="medicine-requests-table">
+      <thead>
+        <tr>
+          <th>Supplying location</th>
+          <th>Medicine</th>
+          <th class="num">Qty</th>
+          <th>Status</th>
+          <th>Hours / Release window</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="medicine-requests-tbody">
+        {% if requests_list %}
+          {% for req in requests_list %}
+          <tr data-request-id="{{ req.id }}">
+            <td>
+              <strong>{{ req.source_facility_name }}</strong>
+              <div class="muted small">{{ req.source_facility_code }} · {{ req.source_facility_type_label }}</div>
+            </td>
+            <td>{{ req.medicine_name }} ({{ req.medicine_code }})</td>
+            <td class="num">{{ req.quantity }} {{ req.medicine_unit }}</td>
+            <td>
+              <span class="badge {% if req.status == 'received' or req.status == 'ready_for_pickup' %}badge-ok{% elif req.status == 'queued_until_open' %}badge-low{% elif req.status == 'dispatched' %}badge-info{% else %}badge-neutral{% endif %}">
+                {{ req.status_label }}
+              </span>
+            </td>
+            <td class="small">
+              {% if req.status == 'queued_until_open' and req.scheduled_release_at %}
+                Queued until {{ req.scheduled_release_at.replace('T', ' ')[:16] }} ({{ req.source_hours_display }})
+              {% elif req.status == 'received' and req.received_at %}
+                Received {{ req.received_at.replace('T', ' ')[:16] }}
+              {% else %}
+                {{ req.source_hours_display }}
+              {% endif %}
+            </td>
+            <td class="request-actions-cell">
+              {% if req.can_receive %}
+              <button type="button" class="btn btn-primary btn-sm" data-receive-request="{{ req.id }}">Mark received</button>
+              {% elif req.status == 'queued_until_open' %}
+              <span class="muted small">{{ req.source_next_open_label }}</span>
+              {% endif %}
+              {% if req.can_cancel %}
+              <button type="button" class="btn btn-light btn-sm" data-cancel-request="{{ req.id }}">Cancel</button>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="6" class="empty">No medicine requests submitted yet. Select any facility or pharmacy marker on the map to request stock.</td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% for district, items in by_district.items() %}
+<section class="panel">
+  <h2>{{ district }} ({{ items|length }} locations)</h2>
+  <div class="district-grid">
+    {% for f in items %}
+    <article class="facility-card">
+      {% if f.image_url %}
+      <img class="facility-card-photo" src="{{ f.image_url }}" alt="{{ f.name }}" loading="lazy">
+      {% endif %}
+      <div class="facility-card-top">
+        <div>
+          <a class="facility-card-title" href="{{ url_for('facilities.detail', facility_id=f.facility_id) }}">{{ f.name }}</a>
+          <div class="muted small">{{ f.code }} · {{ f.town }} · {{ facility_types[f.facility_type] }} · {{ f.hours_display }}</div>
+          {% if f.address or f.phone %}
+          <div class="muted small">{% if f.address %}{{ f.address }}{% endif %}{% if f.address and f.phone %} · {% endif %}{% if f.phone %}{{ f.phone }}{% endif %}</div>
+          {% endif %}
+        </div>
+        <div class="badge-row">
+          <span class="badge {% if f.open_status == 'open_24h' %}badge-ok{% elif f.open_status == 'open' %}badge-info{% else %}badge-neutral{% endif %}">{{ f.open_status_label }}</span>
+          <span class="badge {% if f.health_status == 'critical' %}badge-critical{% elif f.health_status == 'warning' %}badge-low{% else %}badge-ok{% endif %}">{{ f.health_label }}</span>
+        </div>
+      </div>
+      <div class="facility-metrics">
+        <div><span class="muted small">Medicines</span><strong>{{ f.medicines_stocked }}</strong></div>
+        <div><span class="muted small">Units</span><strong>{{ "{:,}".format(f.total_units) }}</strong></div>
+        <div><span class="muted small">Critical</span><strong>{{ f.critical_alerts }}</strong></div>
+        <div><span class="muted small">Deliveries</span><strong>{{ f.incoming_deliveries }}</strong></div>
+      </div>
+      {% if f.missing_medicines %}
+      <div class="muted small facility-missing-note">Out of stock here: {{ f.missing_medicines[:3]|join(', ') }}{% if f.missing_medicines|length > 3 %} (+{{ f.missing_medicines|length - 3 }} more){% endif %}</div>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+
+<section class="panel">
+  <h2>Facility &amp; pharmacy comparison table</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Facility</th><th>Town</th><th>District</th><th>Type</th><th>Hours</th><th>Open</th>
+          <th class="num">Medicines</th><th class="num">Total units</th>
+          <th class="num">Critical</th><th class="num">Expiry alerts</th>
+          <th class="num">Deliveries</th><th>Health</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for f in facilities %}
+        <tr>
+          <td><a class="link-action" href="{{ url_for('facilities.detail', facility_id=f.facility_id) }}">{{ f.name }}</a></td>
+          <td>{{ f.town }}</td>
+          <td>{{ f.district }}</td>
+          <td>{{ facility_types[f.facility_type] }}</td>
+          <td>{{ f.hours_display }}</td>
+          <td><span class="badge {% if f.open_status == 'open_24h' %}badge-ok{% elif f.open_status == 'open' %}badge-info{% else %}badge-neutral{% endif %}">{{ f.open_status_label }}</span></td>
+          <td class="num">{{ f.medicines_stocked }}</td>
+          <td class="num">{{ "{:,}".format(f.total_units) }}</td>
+          <td class="num">{{ f.critical_alerts }}</td>
+          <td class="num">{{ f.expiry_alerts }}</td>
+          <td class="num">{{ f.incoming_deliveries }}</td>
+          <td><span class="badge {% if f.health_status == 'critical' %}badge-critical{% elif f.health_status == 'warning' %}badge-low{% else %}badge-ok{% endif %}">{{ f.health_label }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts_extra %}
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/map.js', v='20261206c') }}" defer></script>
+{% endblock %}

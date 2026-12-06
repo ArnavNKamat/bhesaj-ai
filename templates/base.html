@@ -1,80 +1,391 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"
+      data-theme="{{ user_prefs.theme if g.user else 'light' }}"
+      data-density="{{ user_prefs.density if g.user else 'comfortable' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}BHESAJ AI{% endblock %} · BHESAJ AI</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% if g.user %}
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="user-toasts" content="{{ '1' if user_prefs.notify_in_app_toasts else '0' }}">
+  {% endif %}
+  <title>{% block title %}BHESAJ{% endblock %} · BHESAJ</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='brand/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261206c') }}">
+  {% block head_extra %}{% endblock %}
 </head>
 <body class="{% if g.user %}app-body{% else %}guest-body{% endif %}">
 {% if g.user %}
-  <div class="app-shell">
-    <aside class="sidebar">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">+</span>
-        <div>
-          <div class="brand-name">BHESAJ AI</div>
-          <div class="brand-tagline">Predict. Prevent. Protect.</div>
-        </div>
+  <div class="app-shell{% if user_prefs.sidebar_collapsed %} sidebar-collapsed{% endif %}" id="app-shell">
+    <header class="mobile-topbar">
+      <button type="button"
+              id="mobile-nav-toggle"
+              class="icon-btn"
+              aria-label="Open navigation menu"
+              aria-controls="app-sidebar"
+              aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+      <a class="mobile-brand" href="{{ url_for('dashboard.index') }}" aria-label="BHESAJ Home">
+        <img src="{{ url_for('static', filename='brand/bhesaj-icon.svg') }}" alt="" width="28" height="28">
+        <span>BHESAJ</span>
+      </a>
+      <button type="button"
+              class="btn btn-primary btn-sm"
+              data-open-assistant
+              aria-label="Open BHESAJ AI Assistant">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3l2.2 4.8L19 10l-4.8 2.2L12 17l-2.2-4.8L5 10l4.8-2.2z"></path>
+        </svg>
+        <span>AI</span>
+      </button>
+    </header>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+    <aside class="sidebar" id="app-sidebar" aria-label="Primary navigation">
+      <div class="sidebar-top">
+        <a class="brand" href="{{ url_for('dashboard.index') }}" aria-label="BHESAJ — Predict. Prevent. Protect.">
+          <img src="{{ url_for('static', filename='brand/bhesaj-logo-dark.svg') }}"
+               alt="BHESAJ — Predict. Prevent. Protect."
+               class="brand-logo-full"
+               width="182"
+               height="40">
+          <img src="{{ url_for('static', filename='brand/bhesaj-icon.svg') }}"
+               alt="BHESAJ"
+               class="brand-logo-icon"
+               width="36"
+               height="36">
+        </a>
+        <button type="button"
+                id="sidebar-toggle"
+                class="sidebar-toggle-btn"
+                title="Toggle sidebar"
+                aria-label="Toggle sidebar"
+                aria-expanded="{{ 'false' if user_prefs.sidebar_collapsed else 'true' }}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <button type="button"
+                id="mobile-nav-close"
+                class="mobile-sidebar-close"
+                aria-label="Close navigation menu">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
       </div>
+
       <nav class="nav" aria-label="Main navigation">
+        <div class="nav-heading">WORKSPACE</div>
         <a href="{{ url_for('dashboard.index') }}"
-           class="{% if request.endpoint == 'dashboard.index' %}active{% endif %}">Dashboard</a>
-        <div class="nav-heading">Inventory</div>
+           title="Overview"
+           class="{% if request.endpoint == 'dashboard.index' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
+            <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
+            <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
+          </svg>
+          <span class="nav-label">Overview</span>
+        </a>
         <a href="{{ url_for('inventory.index') }}"
-           class="{% if request.endpoint in ('inventory.index', 'inventory.batch_detail', 'inventory.edit_batch', 'inventory.adjust_batch') %}active{% endif %}">Inventory</a>
-        {% if g.user['role'] == ROLE_FACILITY_MANAGER %}
-        <a href="{{ url_for('inventory.new_batch') }}"
-           class="{% if request.endpoint == 'inventory.new_batch' %}active{% endif %}">Add batch</a>
-        {% elif g.user['role'] == ROLE_ADMIN %}
-        <a href="{{ url_for('inventory.admin_new_batch') }}"
-           class="{% if request.endpoint == 'inventory.admin_new_batch' %}active{% endif %}">Add batch</a>
-        {% endif %}
-        {% if g.user['role'] in (ROLE_ADMIN, ROLE_FACILITY_MANAGER) %}
-        <a href="{{ url_for('inventory.consume') }}"
-           class="{% if request.endpoint == 'inventory.consume' %}active{% endif %}">Record consumption</a>
-        {% endif %}
-        <a href="{{ url_for('deliveries.index') }}"
-           class="{% if request.endpoint and request.endpoint.startswith('deliveries.') %}active{% endif %}">Deliveries</a>
-        <a href="{{ url_for('inventory.history') }}"
-           class="{% if request.endpoint == 'inventory.history' %}active{% endif %}">Activity log</a>
-        <div class="nav-heading">Intelligence</div>
-        <a href="{{ url_for('analytics.index') }}"
-           class="{% if request.endpoint == 'analytics.index' %}active{% endif %}">Overview</a>
+           title="Medicine Inventory"
+           class="{% if request.endpoint and request.endpoint.startswith('inventory.') and request.endpoint not in ('inventory.new_batch', 'inventory.consume', 'inventory.history') %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"></path>
+            <path d="M3.3 8.2L12 13l8.7-4.8"></path>
+            <line x1="12" y1="13" x2="12" y2="21.8"></line>
+          </svg>
+          <span class="nav-label">Medicine Inventory</span>
+        </a>
         <a href="{{ url_for('analytics.forecasting') }}"
-           class="{% if request.endpoint == 'analytics.forecasting' %}active{% endif %}">Demand forecast</a>
+           title="Demand Forecasting"
+           class="{% if request.endpoint == 'analytics.forecasting' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+            <polyline points="16 7 22 7 22 13"></polyline>
+          </svg>
+          <span class="nav-label">Demand Forecasting</span>
+        </a>
         <a href="{{ url_for('analytics.stockout') }}"
-           class="{% if request.endpoint == 'analytics.stockout' %}active{% endif %}">Stockout risk</a>
+           title="Stockout Intelligence"
+           class="{% if request.endpoint == 'analytics.stockout' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <circle cx="12" cy="17" r="0.6" fill="currentColor"></circle>
+          </svg>
+          <span class="nav-label">Stockout Intelligence</span>
+        </a>
         <a href="{{ url_for('analytics.expiry') }}"
-           class="{% if request.endpoint == 'analytics.expiry' %}active{% endif %}">Expiry risk</a>
-        {% if g.user['role'] == ROLE_ADMIN %}
-        <div class="nav-heading">Administration</div>
+           title="Expiry Intelligence"
+           class="{% if request.endpoint == 'analytics.expiry' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polyline points="12 7 12 12 15.5 14"></polyline>
+          </svg>
+          <span class="nav-label">Expiry Intelligence</span>
+        </a>
+
+        <div class="nav-heading">OPERATIONS</div>
+        <a href="{{ url_for('workspace.redistribution') }}"
+           title="Smart Redistribution"
+           class="{% if request.endpoint == 'workspace.redistribution' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="17 1 21 5 17 9"></polyline>
+            <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+            <polyline points="7 23 3 19 7 15"></polyline>
+            <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+          </svg>
+          <span class="nav-label">Smart Redistribution</span>
+        </a>
+        <a href="{{ url_for('workspace.procurement') }}"
+           title="Procurement Planning"
+           class="{% if request.endpoint == 'workspace.procurement' or (request.endpoint and request.endpoint.startswith('deliveries.')) %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="1" y="4" width="14" height="12" rx="1.5"></rect>
+            <path d="M15 8h4l3 4v4h-7V8z"></path>
+            <circle cx="6" cy="18" r="2"></circle>
+            <circle cx="18" cy="18" r="2"></circle>
+          </svg>
+          <span class="nav-label">Procurement Planning</span>
+        </a>
+        <a href="{{ url_for('facilities.index') }}"
+           title="Facilities"
+           class="{% if request.endpoint and request.endpoint.startswith('facilities.') %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 10c0 6-9 12-9 12S3 16 3 10a9 9 0 0 1 18 0z"></path>
+            <circle cx="12" cy="10" r="3"></circle>
+          </svg>
+          <span class="nav-label">Facilities</span>
+        </a>
+        <a href="{{ url_for('pharmacies.index') }}"
+           title="Pharmacies"
+           class="{% if request.endpoint and request.endpoint.startswith('pharmacies.') %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v18"></path>
+            <path d="M3 12h18"></path>
+            <rect x="4" y="4" width="16" height="16" rx="3"></rect>
+          </svg>
+          <span class="nav-label">Pharmacies</span>
+        </a>
+        <a href="{{ url_for('reports.index') }}"
+           title="Reports"
+           class="{% if request.endpoint and request.endpoint.startswith('reports.') %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="8" y1="13" x2="16" y2="13"></line>
+            <line x1="8" y1="17" x2="13" y2="17"></line>
+          </svg>
+          <span class="nav-label">Reports</span>
+        </a>
+
+        <div class="nav-heading">PREFERENCES</div>
+        <a href="{{ url_for('workspace.settings') }}"
+           title="Settings"
+           class="{% if request.endpoint == 'workspace.settings' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 0 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 0 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.2a1.7 1.7 0 0 0-1.5 1z"></path>
+          </svg>
+          <span class="nav-label">Settings</span>
+        </a>
+
+        {% if g.user['role'] == ROLE_FACILITY_MANAGER %}
+        <div class="nav-heading">FACILITY ACTIONS</div>
+        <a href="{{ url_for('inventory.new_batch') }}"
+           title="Add batch"
+           class="{% if request.endpoint == 'inventory.new_batch' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+            <line x1="8" y1="12" x2="16" y2="12"></line>
+            <line x1="12" y1="8" x2="12" y2="16"></line>
+          </svg>
+          <span class="nav-label">Add batch</span>
+        </a>
+        <a href="{{ url_for('inventory.consume') }}"
+           title="Record consumption"
+           class="{% if request.endpoint == 'inventory.consume' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 11l3 3L22 4"></path>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>
+          <span class="nav-label">Record consumption</span>
+        </a>
+        {% elif g.user['role'] == ROLE_SUPPLY_COORDINATOR %}
+        <div class="nav-heading">MANAGEMENT</div>
+        <a href="{{ url_for('managers.index') }}"
+           title="Managers &amp; Access"
+           class="{% if request.endpoint and request.endpoint.startswith('managers.') %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+          <span class="nav-label">Managers &amp; Access</span>
+        </a>
+        {% elif g.user['role'] == ROLE_ADMIN %}
+        <div class="nav-heading">ADMINISTRATION</div>
+        <a href="{{ url_for('managers.index') }}"
+           title="Managers &amp; Access"
+           class="{% if request.endpoint and request.endpoint.startswith('managers.') %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="8.5" cy="7" r="4"></circle>
+            <line x1="20" y1="8" x2="20" y2="14"></line>
+            <line x1="23" y1="11" x2="17" y2="11"></line>
+          </svg>
+          <span class="nav-label">Managers &amp; Access</span>
+        </a>
         <a href="{{ url_for('admin.users') }}"
-           class="{% if request.endpoint == 'admin.users' %}active{% endif %}">Users</a>
+           title="Users"
+           class="{% if request.endpoint == 'admin.users' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+          <span class="nav-label">Users</span>
+        </a>
         <a href="{{ url_for('admin.facilities') }}"
-           class="{% if request.endpoint == 'admin.facilities' %}active{% endif %}">Facilities</a>
+           title="Manage facilities"
+           class="{% if request.endpoint == 'admin.facilities' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 21h18"></path>
+            <path d="M5 21V7l7-4 7 4v14"></path>
+            <path d="M9 21v-6h6v6"></path>
+          </svg>
+          <span class="nav-label">Manage facilities</span>
+        </a>
         <a href="{{ url_for('admin.medicines') }}"
-           class="{% if request.endpoint == 'admin.medicines' %}active{% endif %}">Medicines</a>
+           title="Medicine catalogue"
+           class="{% if request.endpoint == 'admin.medicines' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+            <line x1="8" y1="9" x2="16" y2="9"></line>
+            <line x1="8" y1="13" x2="16" y2="13"></line>
+            <line x1="8" y1="17" x2="12" y2="17"></line>
+          </svg>
+          <span class="nav-label">Medicine catalogue</span>
+        </a>
         {% endif %}
       </nav>
+
       <div class="sidebar-user">
-        <div class="user-name">{{ g.user['full_name'] }}</div>
-        <div class="user-role">{{ role_labels[g.user['role']] }}</div>
-        {% if g.user['facility_name'] %}<div class="user-facility">{{ g.user['facility_name'] }}</div>{% endif %}
+        <div class="sidebar-user-meta">
+          <div class="user-name">{{ g.user['full_name'] }}</div>
+          <div class="user-role">{{ role_labels[g.user['role']] }}</div>
+          {% if g.user['facility_name'] %}
+          <div class="user-facility">{{ g.user['facility_name'] }}</div>
+          {% endif %}
+        </div>
         <form method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="btn btn-light btn-block">Sign out</button>
+          <button type="submit" class="btn btn-sidebar-logout btn-block" title="Sign out">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+            <span class="nav-label">Sign out</span>
+          </button>
         </form>
       </div>
     </aside>
-    <main class="content">
+
+    <main class="content" id="main-content">
       {% include "_flash.html" %}
       {% block content %}{% endblock %}
     </main>
   </div>
+
+  <button type="button"
+          id="bhesaj-ai-fab"
+          class="ai-fab"
+          aria-label="Open BHESAJ AI Assistant"
+          aria-controls="bhesaj-ai-panel"
+          aria-expanded="false">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 3l2.1 4.9L19 10l-4.9 2.1L12 17l-2.1-4.9L5 10l4.9-2.1z"></path>
+      <path d="M19 3v3"></path>
+      <path d="M20.5 4.5h-3"></path>
+    </svg>
+    <span class="ai-fab-label">Ask BHESAJ AI</span>
+  </button>
+
+  <div class="ai-backdrop" id="bhesaj-ai-backdrop" hidden></div>
+
+  <aside id="bhesaj-ai-panel"
+         class="ai-drawer"
+         role="dialog"
+         aria-modal="true"
+         aria-label="BHESAJ AI Assistant"
+         aria-labelledby="ai-drawer-title"
+         hidden>
+    <div class="ai-drawer-header">
+      <div class="ai-drawer-brand">
+        <img src="{{ url_for('static', filename='brand/bhesaj-icon.svg') }}" alt="" width="30" height="30">
+        <div>
+          <h2 id="ai-drawer-title">BHESAJ AI Assistant</h2>
+          <div class="ai-drawer-badges">
+            <span class="ai-scope-badge" id="ai-scope-badge">
+              {{ g.user['facility_name'] if g.user['facility_id'] else 'All Goa facilities' }}
+            </span>
+            <span class="ai-mode-badge" id="ai-mode-badge">Verified Intelligence</span>
+          </div>
+        </div>
+      </div>
+      <button type="button" id="bhesaj-ai-close" class="icon-btn" aria-label="Close AI Assistant">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div class="ai-drawer-body">
+      <div class="ai-suggestions-wrap">
+        <div class="ai-suggestions-label">Suggested questions</div>
+        <div class="ai-suggestions" id="ai-suggestions" aria-label="Suggested questions"></div>
+      </div>
+
+      <div class="ai-thread" id="ai-thread" role="log" aria-live="polite">
+        <div class="ai-msg ai-msg-assistant">
+          <p class="ai-msg-text">Ask about stockout risks, expiring batches, demand forecasts, incoming deliveries, or redistribution matches within your permitted Goa network scope. Read-only intelligence grounded in live database analytics.</p>
+        </div>
+      </div>
+    </div>
+
+    <form class="ai-drawer-footer" id="ai-form" novalidate>
+      <label class="sr-only" for="ai-input">Ask BHESAJ AI a question</label>
+      <input id="ai-input"
+             name="question"
+             type="text"
+             maxlength="500"
+             autocomplete="off"
+             placeholder="Ask about stockouts, expiry, forecasts..."
+             required>
+      <button type="submit" id="ai-send-btn" class="btn btn-primary btn-sm">Ask</button>
+    </form>
+  </aside>
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
 {% else %}
   {% block guest %}{% endblock %}
 {% endif %}
 <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/assistant.js') }}" defer></script>
+{% block scripts_extra %}{% endblock %}
 </body>
 </html>

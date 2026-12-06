@@ -4,10 +4,13 @@
 {% block content %}
 <header class="page-header">
   <div>
-    <h1>Medicine expiry intelligence</h1>
-    <p class="muted">FEFO batch-level wastage simulation as of {{ today }}</p>
+    <h1>Medicine Expiry Intelligence</h1>
+    <p class="muted">FEFO batch-level wastage simulation &amp; timeline as of {{ today }}</p>
   </div>
-  <a class="btn btn-light" href="{{ url_for('analytics.index') }}">Intelligence overview</a>
+  <div class="header-actions">
+    <a class="btn btn-light" href="{{ url_for('analytics.stockout') }}">Stockout Intelligence</a>
+    <a class="btn btn-light" href="{{ url_for('analytics.index') }}">Intelligence Overview</a>
+  </div>
 </header>
 
 <div class="notice-banner">
@@ -16,14 +19,106 @@
   No stock is automatically transferred or discarded.
 </div>
 
-<form method="get" action="{{ url_for('analytics.expiry') }}" class="panel filter-panel">
+<div id="expiry-overview-sync" data-auto-filter-sync>
+  <section class="cards cards-4" aria-label="Expiry overview">
+    <div class="card stat">
+      <div class="stat-label">Active non-empty batches</div>
+      <div class="stat-value">{{ all_expiries_count }}</div>
+    </div>
+    <div class="card stat {% if nearing_30_count %}stat-warn{% endif %}">
+      <div class="stat-label">Expiring within 30 days</div>
+      <div class="stat-value">{{ nearing_30_count }}</div>
+    </div>
+    <div class="card stat {% if wastage_total %}stat-alert{% endif %}">
+      <div class="stat-label">Estimated wastage units</div>
+      <div class="stat-value">{{ "{:,}".format(wastage_total) }}</div>
+    </div>
+    <div class="card stat">
+      <div class="stat-label">Exposed facilities (&le;60d / wastage)</div>
+      <div class="stat-value">{{ fac_exposure|length }}</div>
+    </div>
+  </section>
+
+  <script type="application/json" id="expiry-charts-data">{{ expiry_charts|tojson }}</script>
+  <div class="chart-grid">
+    <section class="panel">
+      <h2>Batch expiry distribution</h2>
+      <div class="chart-box">
+        <canvas id="chart-expiry-dist" height="260" aria-label="Batch expiry distribution bar chart"></canvas>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>Facility-wise estimated wastage</h2>
+      <div class="chart-box">
+        <canvas id="chart-expiry-facility" height="260" aria-label="Facility-wise expiry wastage bar chart"></canvas>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>Medicine-wise estimated wastage</h2>
+      <div class="chart-box">
+        <canvas id="chart-expiry-wastage" height="260" aria-label="Medicine-wise expiry wastage bar chart"></canvas>
+      </div>
+    </section>
+  </div>
+
+  <div class="split-layout">
+    <section class="panel">
+      <h2>Medicine-wise expiry exposure</h2>
+      {% if med_exposure %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Medicine</th><th>Category</th><th class="num">Batches</th><th class="num">Remaining</th><th class="num">Est. wastage</th></tr></thead>
+          <tbody>
+          {% for m in med_exposure %}
+            <tr>
+              <td>{{ m.medicine_name }}</td>
+              <td>{{ m.category }}</td>
+              <td class="num">{{ m.batches_at_risk }}</td>
+              <td class="num">{{ m.units_remaining }}</td>
+              <td class="num"><strong>{{ m.estimated_wastage }}</strong></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="empty">No medicines have batches within 60 days or projected wastage.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <h2>Facility-wise expiry exposure</h2>
+      {% if fac_exposure %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Facility</th><th class="num">Batches</th><th class="num">Remaining</th><th class="num">Est. wastage</th></tr></thead>
+          <tbody>
+          {% for f in fac_exposure %}
+            <tr>
+              <td><a class="link-action" href="{{ url_for('facilities.detail', facility_id=f.facility_id) }}">{{ f.facility_name }}</a></td>
+              <td class="num">{{ f.batches_at_risk }}</td>
+              <td class="num">{{ f.units_remaining }}</td>
+              <td class="num"><strong>{{ f.estimated_wastage }}</strong></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="empty">No facilities have near-term expiry exposure.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+<form method="get" action="{{ url_for('analytics.expiry') }}" class="panel filter-panel" data-auto-filter>
   <div class="filter-grid">
     <div>
       <label for="expiry-search">Search</label>
       <input id="expiry-search" name="q" type="search"
              placeholder="Medicine, facility or batch"
              value="{{ filters.q }}"
-             data-filter-input data-filter-tables="expiry-detail-table">
+             data-debounce-search>
     </div>
     {% if facilities %}
     <div>
@@ -47,56 +142,85 @@
     </div>
   </div>
   <div class="form-actions">
-    <button type="submit" class="btn btn-primary">Apply</button>
-    <a class="btn btn-light" href="{{ url_for('analytics.expiry') }}">Clear</a>
+    <button type="submit" class="btn btn-primary btn-sm" data-hide-when-js>Apply</button>
+    <a class="btn btn-light btn-sm" href="{{ url_for('analytics.expiry') }}" data-reset-filters>Reset filters</a>
   </div>
 </form>
 
-<section class="panel">
-  <h2>Batch expiry analysis ({{ expiries|length }})</h2>
-  <div class="table-wrap">
-    <table id="expiry-detail-table">
-      <thead>
-        <tr>
-          <th>Facility</th>
-          <th>Medicine</th>
-          <th>Batch</th>
-          <th class="num">Remaining</th>
-          <th>Expiry</th>
-          <th class="num">Days left</th>
-          <th class="num">Est. wastage</th>
-          <th>Risk</th>
-          <th>Explanation &amp; recommendations</th>
-        </tr>
-      </thead>
-      <tbody>
-      {% for e in expiries %}
-        <tr>
-          <td>{{ e.facility_name }}</td>
-          <td>{{ e.medicine_name }}</td>
-          <td><a href="{{ url_for('inventory.batch_detail', batch_id=e.batch_id) }}">{{ e.batch_number }}</a></td>
-          <td class="num">{{ e.quantity_remaining }}</td>
-          <td>{{ e.expiry_date }}</td>
-          <td class="num">{{ e.days_until_expiry }}</td>
-          <td class="num">
-            {% if e.estimated_wastage is not none %}{{ e.estimated_wastage }}
-            {% else %}—{% endif %}
-          </td>
-          <td>{{ risk_badge(e.expiry_risk) }}</td>
-          <td class="small">
-            <div>{{ e.explanation }}</div>
-            {% if e.recommendations %}
-            <ul class="rec-list">
-              {% for rec in e.recommendations %}<li>{{ rec }}</li>{% endfor %}
-            </ul>
-            {% endif %}
-          </td>
-        </tr>
-      {% else %}
-        <tr><td colspan="9" class="empty">No matching batches found.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
+<div id="auto-filter-results">
+  <section class="panel">
+    <div class="panel-header-row">
+      <h2>Batch-level expiry timeline &amp; FEFO analysis ({{ expiries|length }})</h2>
+      <span class="muted small">Timeline scale: 0 to 90+ days remaining</span>
+    </div>
+    <div class="table-wrap">
+      <table id="expiry-detail-table">
+        <thead>
+          <tr>
+            <th>Facility</th>
+            <th>Medicine</th>
+            <th>Batch</th>
+            <th class="num">Remaining</th>
+            <th>Shelf-life timeline</th>
+            <th class="num">Est. wastage</th>
+            <th>Risk</th>
+            <th>Explanation &amp; recommended actions</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for e in expiries %}
+          {% if e.days_until_expiry <= 0 %}
+            {% set pct_bucket = 0 %}
+          {% elif e.days_until_expiry >= 90 %}
+            {% set pct_bucket = 100 %}
+          {% else %}
+            {% set raw_pct = ((e.days_until_expiry * 100) // 90) %}
+            {% set pct_bucket = (((raw_pct + 2) // 5) * 5) %}
+            {% if pct_bucket < 5 %}{% set pct_bucket = 5 %}{% endif %}
+            {% if pct_bucket > 100 %}{% set pct_bucket = 100 %}{% endif %}
+          {% endif %}
+          {% if e.expiry_risk in ('EXPIRED', 'CRITICAL') %}
+            {% set tone_cls = 'tone-critical' %}
+          {% elif e.expiry_risk == 'HIGH' %}
+            {% set tone_cls = 'tone-high' %}
+          {% elif e.expiry_risk == 'WARNING' %}
+            {% set tone_cls = 'tone-warning' %}
+          {% elif e.expiry_risk == 'UPCOMING' %}
+            {% set tone_cls = 'tone-info' %}
+          {% else %}
+            {% set tone_cls = 'tone-safe' %}
+          {% endif %}
+          <tr>
+            <td>{{ e.facility_name }}</td>
+            <td>{{ e.medicine_name }}</td>
+            <td><a class="link-action" href="{{ url_for('inventory.batch_detail', batch_id=e.batch_id) }}">{{ e.batch_number }}</a></td>
+            <td class="num">{{ e.quantity_remaining }}</td>
+            <td>
+              <div class="small">
+                <strong>{{ e.expiry_date }}</strong>
+                <span class="muted">({% if e.days_until_expiry < 0 %}Expired {{ -e.days_until_expiry }}d ago{% else %}{{ e.days_until_expiry }}d left{% endif %})</span>
+              </div>
+              <div class="timeline-track" aria-label="{{ e.days_until_expiry }} days until expiry">
+                <div class="timeline-fill {{ tone_cls }} pct-{{ pct_bucket }}"></div>
+              </div>
+            </td>
+            <td class="num">{% if e.estimated_wastage is not none %}<strong>{{ e.estimated_wastage }}</strong>{% else %}—{% endif %}</td>
+            <td>{{ risk_badge(e.expiry_risk) }}</td>
+            <td class="small">
+              <div>{{ e.explanation }}</div>
+              {% if e.recommendations %}
+              <ul class="rec-list">
+                {% for rec in e.recommendations %}<li>{{ rec }}</li>{% endfor %}
+              </ul>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="empty">No matching batches found.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
 {% endblock %}

@@ -4,15 +4,21 @@
 {% block guest %}
 <div class="login-wrap">
   <div class="login-card">
-    <div class="brand brand-center">
-      <span class="brand-mark" aria-hidden="true">+</span>
-      <div>
-        <div class="brand-name">BHESAJ AI</div>
-        <div class="brand-tagline">Predict. Prevent. Protect.</div>
-      </div>
+    <div class="login-brand">
+      <img src="{{ url_for('static', filename='brand/bhesaj-logo-light.svg') }}"
+           alt="BHESAJ — Predict. Prevent. Protect."
+           class="logo-for-light"
+           width="220"
+           height="48">
+      <img src="{{ url_for('static', filename='brand/bhesaj-logo-dark.svg') }}"
+           alt="BHESAJ — Predict. Prevent. Protect."
+           class="logo-for-dark"
+           width="220"
+           height="48">
+      <div class="login-tagline">Predict. Prevent. Protect.</div>
     </div>
     <h1>Sign in</h1>
-    <p class="muted">Medicine supply intelligence for healthcare facilities.</p>
+    <p class="muted">AI-Powered Medicine Supply Intelligence Platform · Goa, India.</p>
     {% include "_flash.html" %}
     <form method="post" action="{{ url_for('auth.login') }}" novalidate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

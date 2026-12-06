@@ -20,8 +20,8 @@ def check_csrf():
     if request.method in {"GET", "HEAD", "OPTIONS"}:
         return
     expected = session.get("csrf_token", "")
-    submitted = request.form.get("csrf_token", "")
-    if not expected or not hmac.compare_digest(expected, submitted):
+    submitted = request.form.get("csrf_token") or request.headers.get("X-CSRFToken", "")
+    if not expected or not isinstance(submitted, str) or not hmac.compare_digest(expected, submitted):
         abort(400, description="Your form expired or was invalid. Please go back and try again.")
 
 

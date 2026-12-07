@@ -5,27 +5,28 @@
   <div>
     <h1>Goa Pharmacies Directory &amp; Stock Needs</h1>
     <p class="muted">
-      All {{ kpis.total_pharmacies }} registered pharmacies across Goa · live availability at
+      All {{ kpis.total_pharmacies }} network pharmacies across Goa · live shift status at
       <span class="live-clock-pill">
         <span class="live-pulse-dot" aria-hidden="true"></span>
         <span id="phm-live-clock" data-live-clock>{{ effective_time }}:00</span>
       </span> ·
-      <a class="link-action" href="{{ url_for('facilities.index', facility_type='pharmacy') }}">Open on Goa Map</a>
+      <a class="link-action" href="{{ url_for('facilities.index', facility_type='pharmacy') }}">Open on Illustrative Map</a>
     </p>
   </div>
   <div class="header-actions">
-    <a class="btn btn-light btn-sm" href="#pharmacy-contact-section">Contact a pharmacy</a>
+    <span class="region-pill">Simulated Data</span>
+    <a class="btn btn-light btn-sm" href="#pharmacy-contact-section">Log inquiry</a>
     {% if g.user['role'] == ROLE_ADMIN %}
-    <a class="btn btn-primary btn-sm" href="{{ url_for('admin.facilities') }}">Add pharmacy</a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('admin.facilities') }}">Add facility</a>
     {% endif %}
   </div>
 </header>
 
 <section class="cards cards-4" aria-label="Goa pharmacy summary">
   <div class="card stat">
-    <div class="stat-label">Goa pharmacies</div>
+    <div class="stat-label">Pharmacies</div>
     <div class="stat-value" id="phm-stat-total">{{ kpis.total_pharmacies }}</div>
-    <div class="stat-sub">Directory listings loaded</div>
+    <div class="stat-sub">North &amp; South Goa</div>
   </div>
   <div class="card stat">
     <div class="stat-label">Open now</div>
@@ -47,8 +48,8 @@
 <section class="panel filter-panel" aria-label="Search Goa pharmacies and medicines">
   <form method="get" action="{{ url_for('pharmacies.index') }}" class="filter-grid">
     <div>
-      <label for="phm-q">Search pharmacy, street, town or phone</label>
-      <input id="phm-q" name="q" type="search" value="{{ search }}" placeholder="e.g. Hindu Pharmacy, Mapusa, 0832">
+      <label for="phm-q">Search pharmacy, town or code</label>
+      <input id="phm-q" name="q" type="search" value="{{ search }}" placeholder="e.g. Panaji, Margao, Pharmacy, PHM">
     </div>
     <div>
       <label for="phm-district">District</label>
@@ -287,5 +288,5 @@
 {% endblock %}
 
 {% block scripts_extra %}
-<script src="{{ url_for('static', filename='js/pharmacies.js', v='20261207b') }}" defer></script>
+<script src="{{ url_for('static', filename='js/pharmacies.js', v='20261207d') }}" defer></script>
 {% endblock %}

@@ -14,8 +14,9 @@ def test_anonymous_home_renders_public_portal_not_login_redirect(client):
     assert resp.status_code == 200
     body = resp.get_data(as_text=True)
 
-    assert "Find Open Goa Pharmacies" in body
-    assert 'id="pub-stat-pharmacies">121<' in body
+    assert "Demonstration Environment" in body
+    assert "Goa Medicine Supply" in body
+    assert 'id="pub-stat-pharmacies">12<' in body
     assert 'id="public-goa-map"' in body
     assert 'id="public-medicine-search-form"' in body
     assert 'id="public-contact-admin-form"' in body
@@ -37,9 +38,9 @@ def test_public_map_and_medicine_search_apis_require_no_login_and_filter_night_h
     map_resp = client.get("/api/public/map")
     assert map_resp.status_code == 200
     data = map_resp.get_json()
-    assert data["kpis"]["total_locations"] == 131
-    assert data["kpis"]["total_pharmacies"] == 121
-    assert len(data["markers"]) == 131
+    assert data["kpis"]["total_locations"] == 22
+    assert data["kpis"]["total_pharmacies"] == 12
+    assert len(data["markers"]) == 22
     first = data["markers"][0]
     assert "stocked_med_ids" not in first
     assert "phone" in first and "email" in first and "address" in first
@@ -224,8 +225,8 @@ def test_unlisted_pharmacy_request_approval_adds_pharmacy_to_db_and_map(client, 
     assert fac["latitude"] is not None and fac["longitude"] is not None
 
     pub_map = client.get("/api/public/map?q=Sea Breeze").get_json()
-    assert pub_map["kpis"]["total_locations"] == 132
-    assert pub_map["kpis"]["total_pharmacies"] == 122
+    assert pub_map["kpis"]["total_locations"] == 23
+    assert pub_map["kpis"]["total_pharmacies"] == 13
     assert len(pub_map["markers"]) == 1
     assert pub_map["markers"][0]["code"] == "PHM-BEN01"
 

@@ -25,12 +25,12 @@ def test_coordinator_dashboard_totals_match_database(login, db):
     expected_units = db.execute(
         "SELECT SUM(quantity_remaining) FROM inventory_batches WHERE expiry_date >= ?",
         (date.today().isoformat(),)).fetchone()[0]
-    assert stat(html, "stat-facilities") == 131
+    assert stat(html, "stat-facilities") == 22
     assert stat(html, "stat-medicines") == 15
     assert stat(html, "stat-units") == expected_units
     assert stat(html, "stat-low") > 0
     assert "Upcoming deliveries" in html
-    assert "Panaji Central Pharmacy (Demo)" in html
+    assert "Panaji Central Supplies" in html
 
 
 def test_low_stock_contains_example_shortages(app, db):

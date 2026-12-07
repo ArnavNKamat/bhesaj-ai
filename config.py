@@ -85,9 +85,6 @@ class Config:
     )
     SMTP_USE_TLS = _env_flag("SMTP_USE_TLS", True)
 
-    # Optional Google Places API key for fetching live Google Maps pharmacy storefront photos
-    GOOGLE_PLACES_API_KEY = os.environ.get("GOOGLE_PLACES_API_KEY", "").strip()
-
     # Optional external LLM synthesis providers (falls back cleanly to verified Python Q&A)
     GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
     BHESAJ_GEMINI_MODEL = os.environ.get("BHESAJ_GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"

@@ -200,12 +200,11 @@ def _search_public_medicines(snapshot, query="", town="", availability=""):
 
 
 def _pick_featured_pharmacies(markers, limit=6):
-    """Select representative open/24h pharmacies across distinct Goa towns & distinct real photos."""
+    """Select representative simulated demonstration pharmacies across distinct Goa towns."""
     pharmacies = [m for m in markers if m.get("is_pharmacy")]
     pharmacies.sort(
         key=lambda p: (
             0 if p.get("is_24_hours") else (1 if p.get("is_open") else 2),
-            0 if p.get("image_url") else 1,
             -int(p.get("medicines_stocked") or 0),
             p.get("town") or "",
             p.get("name") or "",
@@ -213,32 +212,17 @@ def _pick_featured_pharmacies(markers, limit=6):
     )
     selected = []
     seen_towns = set()
-    seen_imgs = set()
     for p in pharmacies:
         town_key = (p.get("town") or "").strip().lower()
-        img_key = (p.get("image_url") or "").strip()
-        if (town_key and town_key in seen_towns) or (img_key and img_key in seen_imgs):
+        if town_key and town_key in seen_towns:
             continue
         selected.append({k: v for k, v in p.items() if k != "stocked_med_ids"})
         if town_key:
             seen_towns.add(town_key)
-        if img_key:
-            seen_imgs.add(img_key)
         if len(selected) >= limit:
             return selected
 
     picked_ids = {p["id"] for p in selected}
-    for p in pharmacies:
-        img_key = (p.get("image_url") or "").strip()
-        if p["id"] in picked_ids or (img_key and img_key in seen_imgs):
-            continue
-        selected.append({k: v for k, v in p.items() if k != "stocked_med_ids"})
-        picked_ids.add(p["id"])
-        if img_key:
-            seen_imgs.add(img_key)
-        if len(selected) >= limit:
-            return selected
-
     for p in pharmacies:
         if p["id"] not in picked_ids:
             selected.append({k: v for k, v in p.items() if k != "stocked_med_ids"})

@@ -450,11 +450,18 @@ def approve_manager_request(
             req["proposed_latitude"],
             req["proposed_longitude"],
         )
-        default_img = (
-            "/static/img/pharmacies/pharmacy-modern-24h.jpg"
-            if fac_type == "pharmacy"
-            else None
-        )
+        if fac_type == "pharmacy":
+            default_img = (
+                "/static/img/illustrations/facility-pharmacy-24h.svg"
+                if req["proposed_is_24_hours"]
+                else "/static/img/illustrations/facility-pharmacy-day.svg"
+            )
+        elif fac_type == "district_hospital":
+            default_img = "/static/img/illustrations/facility-hospital.svg"
+        elif fac_type == "clinic":
+            default_img = "/static/img/illustrations/facility-clinic.svg"
+        else:
+            default_img = "/static/img/illustrations/facility-health-centre.svg"
         try:
             assigned_facility_id = facility_model.create_facility(
                 db,

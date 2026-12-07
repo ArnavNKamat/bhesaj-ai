@@ -11,7 +11,7 @@
   {% endif %}
   <title>{% block title %}BHESAJ{% endblock %} · BHESAJ</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='brand/favicon.svg') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261207b') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261207d') }}">
   {% block head_extra %}{% endblock %}
 </head>
 <body class="{% if g.user %}app-body{% else %}guest-body{% endif %}">
@@ -381,7 +381,7 @@
 
       <div class="ai-thread" id="ai-thread" role="log" aria-live="polite">
         <div class="ai-msg ai-msg-assistant">
-          <p class="ai-msg-text">Ask any question about BHESAJ—Goa pharmacies open now or 24h at night, store phone numbers and stock, health centres, FEFO expiry, WMA demand forecasts, night-queued requests, manager onboarding, or how to use any feature.</p>
+          <p class="ai-msg-text">Ask any question about BHESAJ's Goa healthcare network—pharmacies and health centres, shift schedules, stockout risks, FEFO expiry projections, WMA demand forecasts, night-queued requests, or how any feature works. All records are simulated data.</p>
         </div>
       </div>
     </div>
@@ -403,9 +403,9 @@
 {% else %}
   {% block guest %}{% endblock %}
 {% endif %}
-<script src="{{ url_for('static', filename='js/app.js', v='20261207b') }}" defer></script>
-<script src="{{ url_for('static', filename='js/charts.js', v='20261207b') }}" defer></script>
-<script src="{{ url_for('static', filename='js/assistant.js', v='20261207c') }}" defer></script>
+<script src="{{ url_for('static', filename='js/app.js', v='20261207e') }}" defer></script>
+<script src="{{ url_for('static', filename='js/charts.js', v='20261207e') }}" defer></script>
+<script src="{{ url_for('static', filename='js/assistant.js', v='20261207e') }}" defer></script>
 {% block scripts_extra %}{% endblock %}
 </body>
 </html>

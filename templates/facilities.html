@@ -8,16 +8,19 @@
   <div>
     <h1>Goa Healthcare Network</h1>
     <p class="muted">
-      All health centres &amp; pharmacies · real-time operating hours · as of {{ today }} ·
+      Health centres &amp; pharmacies · simulated operating shifts · as of {{ today }} ·
       <span class="live-clock-pill" id="map-live-clock">
         {% if selected_at_hour %}Preview {{ effective_time }}{% else %}Live {{ effective_time }}{% endif %} ·
         {{ kpis.open_now_count }} open ({{ kpis.open_pharmacies_count }} pharmacies)
       </span>
     </p>
   </div>
-  {% if g.user['role'] == ROLE_ADMIN %}
-  <a class="btn btn-primary" href="{{ url_for('admin.facilities') }}">Manage facilities</a>
-  {% endif %}
+  <div class="header-actions">
+    <span class="region-pill">Illustrative Map · Simulated Data</span>
+    {% if g.user['role'] == ROLE_ADMIN %}
+    <a class="btn btn-primary" href="{{ url_for('admin.facilities') }}">Manage facilities</a>
+    {% endif %}
+  </div>
 </header>
 
 <section class="cards cards-6" aria-label="Facility summary">
@@ -106,8 +109,8 @@
 <div class="goa-map-layout">
   <section class="panel">
     <div class="panel-header-row">
-      <h2>Interactive Goa facility &amp; pharmacy map</h2>
-      <span class="muted small" id="map-marker-count">{{ markers|length }} facility marker(s) shown · synthetic inventory</span>
+      <h2>Illustrative Goa Network Map</h2>
+      <span class="muted small" id="map-marker-count">{{ markers|length }} illustrative marker(s) shown</span>
     </div>
     <div id="map-tile-fallback" class="notice-banner" hidden>
       External map tiles are temporarily unreachable. Built-in Goa boundaries and facility markers remain interactive below.
@@ -272,5 +275,5 @@
 
 {% block scripts_extra %}
 <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/map.js', v='20261207b') }}" defer></script>
+<script src="{{ url_for('static', filename='js/map.js', v='20261207d') }}" defer></script>
 {% endblock %}

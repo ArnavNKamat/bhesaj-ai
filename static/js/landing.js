@@ -110,7 +110,7 @@
 
     var stockedLine = document.createElement("p");
     stockedLine.className = "muted small";
-    stockedLine.textContent = "Stocked medicines tracked: " + String(item.medicines_stocked || 0) + " / 15";
+    stockedLine.textContent = "Tracked inventory: " + String(item.medicines_stocked || 0) + " / 15 essential medicines";
     detailBox.appendChild(stockedLine);
 
     if (Array.isArray(item.missing_medicines) && item.missing_medicines.length) {
@@ -118,7 +118,7 @@
       missBox.className = "missing-meds-box";
       var missTitle = document.createElement("div");
       missTitle.className = "small muted";
-      missTitle.textContent = "Out of stock here (" + String(item.missing_medicines.length) + "):";
+      missTitle.textContent = "Out of stock (" + String(item.missing_medicines.length) + "):";
       missBox.appendChild(missTitle);
       var pills = document.createElement("div");
       pills.className = "missing-med-pills";
@@ -134,20 +134,10 @@
 
     var btnRow = document.createElement("div");
     btnRow.className = "contact-btn-row";
-    if (item.phone) {
-      var callA = document.createElement("a");
-      callA.className = "btn btn-primary btn-sm";
-      callA.setAttribute("href", "tel:" + String(item.phone).replace(/\s+/g, ""));
-      callA.textContent = "Call " + String(item.phone);
-      btnRow.appendChild(callA);
-    }
-    if (item.email) {
-      var mailA = document.createElement("a");
-      mailA.className = "btn btn-light btn-sm";
-      mailA.setAttribute("href", "mailto:" + String(item.email));
-      mailA.textContent = "Email";
-      btnRow.appendChild(mailA);
-    }
+    var simBadge = document.createElement("span");
+    simBadge.className = "badge badge-neutral";
+    simBadge.textContent = item.is_pharmacy ? "Pharmacy" : "Health Centre";
+    btnRow.appendChild(simBadge);
     var applyA = document.createElement("a");
     applyA.className = "btn btn-light btn-sm";
     applyA.setAttribute("href", "/apply-manager?facility_id=" + encodeURIComponent(String(item.id || "")));
@@ -466,20 +456,6 @@
 
         var row = document.createElement("div");
         row.className = "contact-btn-row";
-        if (p.phone) {
-          var telA = document.createElement("a");
-          telA.className = "btn btn-light btn-sm";
-          telA.setAttribute("href", "tel:" + String(p.phone).replace(/\s+/g, ""));
-          telA.textContent = "Call " + String(p.phone);
-          row.appendChild(telA);
-        }
-        if (p.email) {
-          var emailA = document.createElement("a");
-          emailA.className = "btn btn-light btn-sm";
-          emailA.setAttribute("href", "mailto:" + String(p.email));
-          emailA.textContent = "Email";
-          row.appendChild(emailA);
-        }
         var sbadge = document.createElement("span");
         sbadge.className = "badge " + (p.stock_status === "Low stock" ? "badge-low" : "badge-ok");
         sbadge.textContent = String(p.stock_status || "In stock");
@@ -489,7 +465,7 @@
         locateBtn.type = "button";
         locateBtn.className = "btn btn-primary btn-sm";
         locateBtn.setAttribute("data-pub-locate-id", String(p.id));
-        locateBtn.textContent = "Locate on map";
+        locateBtn.textContent = "Inspect on map";
         row.appendChild(locateBtn);
 
         card.appendChild(row);

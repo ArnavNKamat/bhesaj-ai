@@ -32,19 +32,23 @@ DEFAULT_DEMO_PASSWORD = "BhesajDemo@2026"
 HISTORY_DAYS = 30
 RANDOM_SEED = 2026
 
-# Synthetic + Directory-grounded Goa healthcare network (10 health facilities + 100 Goa pharmacies across North & South Goa)
+# Fictional Goa-inspired demonstration healthcare network (10 health facilities + 12 demo pharmacies)
+_IMG_HOSPITAL = "/static/img/illustrations/facility-hospital.svg"
+_IMG_HEALTH_CENTRE = "/static/img/illustrations/facility-health-centre.svg"
+_IMG_CLINIC = "/static/img/illustrations/facility-clinic.svg"
+
 HEALTH_CENTRES = [
     # code, name, facility_type, district, town, lat, lon, is_24h, open_hr, close_hr, address, phone, email, image_url
-    ("FAC-PNJ", "Panaji Central Health Centre", "community_health_centre", "North Goa", "Panaji", 15.4989, 73.8278, 0, 8, 20, "18th June Road, Panaji, Goa 403001", "+91 832 2225100", "chc.panaji@goahealth.bhesaj.in", None),
-    ("FAC-BMB", "Bambolim Medical Institute Store", "district_hospital", "North Goa", "Bambolim", 15.4638, 73.8584, 1, 0, 24, "GMC Campus Road, Bambolim, Goa 403202", "+91 832 2458700", "store.bambolim@goahealth.bhesaj.in", None),
-    ("FAC-MRG", "Margao District Health Centre", "district_hospital", "South Goa", "Margao", 15.2891, 73.9642, 1, 0, 24, "Hospicio Campus, Margao, Goa 403601", "+91 832 2703800", "dhc.margao@goahealth.bhesaj.in", None),
-    ("FAC-MAP", "Mapusa Regional Health Centre", "community_health_centre", "North Goa", "Mapusa", 15.6025, 73.8188, 0, 8, 20, "Peddem Sports Complex Road, Mapusa, Goa 403507", "+91 832 2262370", "rhc.mapusa@goahealth.bhesaj.in", None),
-    ("FAC-PND", "Ponda Primary Health Centre", "primary_health_centre", "North Goa", "Ponda", 15.3930, 74.0057, 0, 8, 18, "Tisk Ponda Road, Ponda, Goa 403401", "+91 832 2312115", "phc.ponda@goahealth.bhesaj.in", None),
-    ("FAC-VSC", "Vasco Community Health Centre", "community_health_centre", "South Goa", "Vasco da Gama", 15.3994, 73.8408, 0, 8, 20, "Chicalim Health Complex, Vasco da Gama, Goa 403711", "+91 832 2512740", "chc.vasco@goahealth.bhesaj.in", None),
-    ("FAC-CNC", "Canacona Primary Health Centre", "primary_health_centre", "South Goa", "Canacona", 15.0200, 74.0200, 0, 8, 18, "Chaudi Bazaar, Canacona, Goa 403702", "+91 832 2643330", "phc.canacona@goahealth.bhesaj.in", None),
-    ("FAC-BCH", "Bicholim Community Health Centre", "community_health_centre", "North Goa", "Bicholim", 15.6000, 73.9500, 0, 8, 20, "Municipal Hospital Road, Bicholim, Goa 403504", "+91 832 2362040", "chc.bicholim@goahealth.bhesaj.in", None),
-    ("FAC-CRC", "Curchorem Primary Health Centre", "primary_health_centre", "South Goa", "Curchorem", 15.2603, 74.1083, 0, 8, 18, "Kakoda Road, Curchorem, Goa 403706", "+91 832 2650220", "phc.curchorem@goahealth.bhesaj.in", None),
-    ("FAC-PRN", "Pernem Rural Clinic", "clinic", "North Goa", "Pernem", 15.6896, 73.7926, 0, 9, 17, "Tuem Clinic Road, Pernem, Goa 403512", "+91 832 2201240", "clinic.pernem@goahealth.bhesaj.in", None),
+    ("FAC-PNJ", "Panaji Central Health Centre", "community_health_centre", "North Goa", "Panaji", 15.4989, 73.8278, 0, 8, 20, "Health Wing 1, Panaji, North Goa", "+91 000 555-0101", "chc.panaji@bhesaj.example", _IMG_HEALTH_CENTRE),
+    ("FAC-BMB", "Bambolim Medical Institute Store", "district_hospital", "North Goa", "Bambolim", 15.4638, 73.8584, 1, 0, 24, "Medical Campus, Bambolim, North Goa", "+91 000 555-0102", "store.bambolim@bhesaj.example", _IMG_HOSPITAL),
+    ("FAC-MRG", "Margao District Health Centre", "district_hospital", "South Goa", "Margao", 15.2891, 73.9642, 1, 0, 24, "District Wing, Margao, South Goa", "+91 000 555-0103", "dhc.margao@bhesaj.example", _IMG_HOSPITAL),
+    ("FAC-MAP", "Mapusa Regional Health Centre", "community_health_centre", "North Goa", "Mapusa", 15.6025, 73.8188, 0, 8, 20, "Regional Hub, Mapusa, North Goa", "+91 000 555-0104", "rhc.mapusa@bhesaj.example", _IMG_HEALTH_CENTRE),
+    ("FAC-PND", "Ponda Primary Health Centre", "primary_health_centre", "North Goa", "Ponda", 15.3930, 74.0057, 0, 8, 18, "Primary Block, Ponda, North Goa", "+91 000 555-0105", "phc.ponda@bhesaj.example", _IMG_HEALTH_CENTRE),
+    ("FAC-VSC", "Vasco Community Health Centre", "community_health_centre", "South Goa", "Vasco da Gama", 15.3994, 73.8408, 0, 8, 20, "Urban Health Wing, Vasco da Gama, South Goa", "+91 000 555-0106", "chc.vasco@bhesaj.example", _IMG_HEALTH_CENTRE),
+    ("FAC-CNC", "Canacona Primary Health Centre", "primary_health_centre", "South Goa", "Canacona", 15.0200, 74.0200, 0, 8, 18, "South Health Block, Canacona, South Goa", "+91 000 555-0107", "phc.canacona@bhesaj.example", _IMG_HEALTH_CENTRE),
+    ("FAC-BCH", "Bicholim Community Health Centre", "community_health_centre", "North Goa", "Bicholim", 15.6000, 73.9500, 0, 8, 20, "Valley Health Block, Bicholim, North Goa", "+91 000 555-0108", "chc.bicholim@bhesaj.example", _IMG_HEALTH_CENTRE),
+    ("FAC-CRC", "Curchorem Primary Health Centre", "primary_health_centre", "South Goa", "Curchorem", 15.2603, 74.1083, 0, 8, 18, "East Health Wing, Curchorem, South Goa", "+91 000 555-0109", "phc.curchorem@bhesaj.example", _IMG_HEALTH_CENTRE),
+    ("FAC-PRN", "Pernem Rural Clinic", "clinic", "North Goa", "Pernem", 15.6896, 73.7926, 0, 9, 17, "Rural Clinic Block, Pernem, North Goa", "+91 000 555-0110", "clinic.pernem@bhesaj.example", _IMG_CLINIC),
 ]
 
 FACILITIES = HEALTH_CENTRES + GOA_PHARMACIES
@@ -69,14 +73,14 @@ MEDICINES = [
     ("MED-015", "Atorvastatin 10 mg", "Atorvastatin", "10 mg", "Tablet", "Cardiovascular", "tablet", 120),
 ]
 
-# Fictional Goa suppliers & pharmacies (clearly synthetic demo entities)
+# Fictional Goa regional suppliers (synthetic entities)
 SUPPLIERS = [
-    "Panaji Central Pharmacy (Demo)",
-    "Margao Health Pharmacy (Demo)",
-    "Mapusa Medico (Demo)",
-    "Vasco Medical Distributors (Demo)",
-    "Ponda Pharma Supplies (Demo)",
-    "Konkan Healthcare Distributors (Demo)",
+    "Panaji Central Supplies",
+    "Margao Health Supplies",
+    "Mapusa Medico Supplies",
+    "Vasco Medical Distributors",
+    "Ponda Pharma Supplies",
+    "Konkan Healthcare Distributors",
 ]
 
 # Stock & daily demand plan: medicine code -> {facility code: (current_stock, avg_daily_demand)}
@@ -317,17 +321,17 @@ SHORT_EXPIRY_OVERRIDES = {
 # Upcoming incoming deliveries: (med_code, fac_code, supplier, quantity, days_from_today, status)
 UPCOMING_DELIVERIES = [
     # Arrives in 5 days — AFTER Panaji's Paracetamol 500 mg 0-day stockout!
-    ("MED-001", "FAC-PNJ", "Panaji Central Pharmacy (Demo)", 500, 5, "in_transit"),
+    ("MED-001", "FAC-PNJ", "Panaji Central Supplies", 500, 5, "in_transit"),
     # Delayed delivery at Margao (expected 2 days ago)
-    ("MED-002", "FAC-MRG", "Margao Health Pharmacy (Demo)", 300, -2, "delayed"),
-    ("MED-001", "FAC-VSC", "Vasco Medical Distributors (Demo)", 400, 3, "in_transit"),
-    ("MED-009", "FAC-VSC", "Vasco Medical Distributors (Demo)", 40, 8, "scheduled"),
-    ("MED-014", "FAC-BCH", "Mapusa Medico (Demo)", 150, 14, "scheduled"),
-    ("MED-002", "FAC-CRC", "Konkan Healthcare Distributors (Demo)", 250, 12, "scheduled"),
-    ("MED-006", "FAC-CNC", "Margao Health Pharmacy (Demo)", 200, 14, "scheduled"),
-    ("MED-010", "FAC-CNC", "Konkan Healthcare Distributors (Demo)", 30, 10, "scheduled"),
-    ("MED-005", "FAC-PND", "Ponda Pharma Supplies (Demo)", 350, 9, "in_transit"),
-    ("MED-015", "FAC-PRN", "Mapusa Medico (Demo)", 180, 11, "scheduled"),
+    ("MED-002", "FAC-MRG", "Margao Health Supplies", 300, -2, "delayed"),
+    ("MED-001", "FAC-VSC", "Vasco Medical Distributors", 400, 3, "in_transit"),
+    ("MED-009", "FAC-VSC", "Vasco Medical Distributors", 40, 8, "scheduled"),
+    ("MED-014", "FAC-BCH", "Mapusa Medico Supplies", 150, 14, "scheduled"),
+    ("MED-002", "FAC-CRC", "Konkan Healthcare Distributors", 250, 12, "scheduled"),
+    ("MED-006", "FAC-CNC", "Margao Health Supplies", 200, 14, "scheduled"),
+    ("MED-010", "FAC-CNC", "Konkan Healthcare Distributors", 30, 10, "scheduled"),
+    ("MED-005", "FAC-PND", "Ponda Pharma Supplies", 350, 9, "in_transit"),
+    ("MED-015", "FAC-PRN", "Mapusa Medico Supplies", 180, 11, "scheduled"),
 ]
 
 # Partial recent consumption (3 days only) for Atorvastatin at Pernem Clinic (no batch yet)
@@ -335,11 +339,11 @@ UPCOMING_DELIVERIES = [
 INSUFFICIENT_HISTORY_SAMPLE = ("MED-015", "FAC-PRN", [4, 5, 4])
 
 USERS = [
-    ("admin", "Asha Naik", "admin", None),
-    ("manager.a", "Farid Desai (Panaji)", "facility_manager", "FAC-PNJ"),
-    ("manager.b", "Bina Kamat (Margao)", "facility_manager", "FAC-MRG"),
-    ("manager.c", "Chandra Sawant (Ponda)", "facility_manager", "FAC-PND"),
-    ("coordinator", "Sana Fernandes", "supply_coordinator", None),
+    ("admin", "Administrator", "admin", None),
+    ("manager.a", "Manager (Panaji)", "facility_manager", "FAC-PNJ"),
+    ("manager.b", "Manager (Margao)", "facility_manager", "FAC-MRG"),
+    ("manager.c", "Manager (Ponda)", "facility_manager", "FAC-PND"),
+    ("coordinator", "Supply Coordinator", "supply_coordinator", None),
 ]
 
 TABLES_IN_DELETE_ORDER = [
@@ -477,7 +481,7 @@ def _seed_facility_medicine_pair(connection, facility_id, fac_code, medicine_id,
 
 
 def sync_goa_pharmacy_directory(connection, today=None):
-    """Non-destructively sync all 100 Goa pharmacies, contact metadata, photos, and stock."""
+    """Non-destructively sync all synthetic Goa demonstration facilities, metadata, and illustrations."""
     if not connection.execute("SELECT 1 FROM facilities WHERE code = 'FAC-PNJ'").fetchone():
         return
 

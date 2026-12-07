@@ -13,7 +13,7 @@ from services.reports_service import REPORT_META, _csv_safe
 def test_goa_dataset_structure_and_coherence(db):
     facilities = db.execute("SELECT * FROM facilities").fetchall()
     medicines = db.execute("SELECT * FROM medicines").fetchall()
-    assert len(facilities) == 131
+    assert len(facilities) == 22
     assert len(medicines) == 15
     assert {"North Goa", "South Goa"} == {f["district"] for f in facilities}
     assert all(f["town"] for f in facilities)
@@ -46,7 +46,7 @@ def test_dashboard_chart_apis_match_backend_and_enforce_scope(client, login, db)
     payload = charts_resp.get_json()
 
     expected_report = build_intelligence_report(db)
-    assert payload["kpis"]["total_facilities"] == 131
+    assert payload["kpis"]["total_facilities"] == 22
     assert payload["kpis"]["total_medicines"] == 15
     assert payload["kpis"]["critical_stockout_alerts"] == expected_report["kpis"]["critical_stockout_count"]
     assert payload["kpis"]["high_risk_medicines"] == expected_report["kpis"]["high_stockout_count"]
@@ -54,7 +54,7 @@ def test_dashboard_chart_apis_match_backend_and_enforce_scope(client, login, db)
     assert payload["kpis"]["estimated_expiry_wastage"] == expected_report["kpis"]["estimated_wastage_units"]
 
     health = payload["charts"]["inventory_health"]
-    assert sum(health.values()) == 131 * 15  # every facility x medicine slot accounted for
+    assert sum(health.values()) == 22 * 15  # every facility x medicine slot accounted for
     assert health["healthy"] > 0 and health["critical"] > 0 and health["no_stock"] > 0
 
     # Medicine consumption + forecast series endpoint matches Module A forecast
@@ -232,7 +232,7 @@ def test_facility_markers_api_goa_coordinates_and_filters(client, login, db):
     assert res.status_code == 200
     data = res.get_json()
     markers = data["markers"]
-    assert len(markers) == 131
+    assert len(markers) == 22
     for m in markers:
         assert 14.9 <= m["latitude"] <= 15.8
         assert 73.6 <= m["longitude"] <= 74.3
@@ -241,32 +241,29 @@ def test_facility_markers_api_goa_coordinates_and_filters(client, login, db):
     # North Goa & South Goa filtering + search + invalid district
     north = coord.get("/facilities/api/markers?district=North+Goa").get_json()["markers"]
     south = coord.get("/facilities/api/markers?district=South+Goa").get_json()["markers"]
-    assert len(north) == 85 and len(south) == 46
+    assert len(north) == 14 and len(south) == 8
     assert all(m["district"] == "North Goa" for m in north)
     assert all(m["district"] == "South Goa" for m in south)
 
     margao = coord.get("/facilities/api/markers?q=Margao").get_json()["markers"]
-    assert {m["code"] for m in margao} == {
-        "FAC-MRG", "PHM-MRG", "PHM-GAPL", "PHM-APM", "PHM-SLV",
-        "PHM-DVN", "PHM-MGM", "PHM-RBL", "PHM-MOL",
-    }
+    assert {m["code"] for m in margao} == {"FAC-MRG", "PHM-MRG"}
     assert coord.get("/facilities/api/markers?district=Unknown").status_code == 400
     assert coord.get("/facilities/?district=Unknown").status_code == 400
 
-    # Facility manager sees own facility + all 121 pharmacies on the map (no other health centres)
+    # Facility manager sees own facility + all 12 demo pharmacies on the map (no other health centres)
     manager_a = login("manager.a")
     own_markers = manager_a.get("/facilities/api/markers").get_json()["markers"]
-    assert len(own_markers) == 122
+    assert len(own_markers) == 13
     own_codes = {m["code"] for m in own_markers}
     assert "FAC-PNJ" in own_codes
-    assert {"PHM-PNJ", "PHM-BMB", "PHM-MRG", "PHM-UNV", "PHM-WFP", "PHM-HND", "PHM-WFV"}.issubset(own_codes)
+    assert {"PHM-PNJ", "PHM-BMB", "PHM-MRG", "PHM-PRV", "PHM-CLG"}.issubset(own_codes)
     assert "FAC-BMB" not in own_codes and "FAC-MRG" not in own_codes
 
 
 def test_chart_apis_handle_empty_data_safety_stock_and_invalid_filters(login, db):
     coord = login("coordinator")
     charts = coord.get("/api/dashboard/charts").get_json()["charts"]
-    assert len(charts["facility_comparison_bars"]) == 131
+    assert len(charts["facility_comparison_bars"]) == 22
     assert "safety_stock" in charts["consumption_series"]
 
     # Single-facility series includes non-null safety_stock
@@ -327,16 +324,16 @@ def test_leaflet_images_and_dashboard_map_integration(login):
     assert 'id="facilities-markers-data"' in dash_html
 
     dash_json = coord.get("/api/dashboard/charts").get_json()
-    assert len(dash_json["map_markers"]) == 131
+    assert len(dash_json["map_markers"]) == 22
 
-    # Facility manager sees strictly scoped health centre (own facility) + all 121 pharmacies on dashboard map
+    # Facility manager sees strictly scoped health centre (own facility) + all 12 demo pharmacies on dashboard map
     manager_a = login("manager.a")
     mgr_dash_html = manager_a.get("/dashboard").get_data(as_text=True)
     assert 'id="goa-map"' in mgr_dash_html
     assert "Margao District Health Centre" not in mgr_dash_html
     mgr_json = manager_a.get("/api/dashboard/charts").get_json()
-    assert len(mgr_json["map_markers"]) == 122
+    assert len(mgr_json["map_markers"]) == 13
     mgr_codes = {m["code"] for m in mgr_json["map_markers"]}
     assert "FAC-PNJ" in mgr_codes
-    assert {"PHM-PNJ", "PHM-BMB", "PHM-MRG", "PHM-UNV", "PHM-WFP", "PHM-HND", "PHM-WFV"}.issubset(mgr_codes)
+    assert {"PHM-PNJ", "PHM-BMB", "PHM-MRG", "PHM-PRV", "PHM-CLG"}.issubset(mgr_codes)
     assert "FAC-BMB" not in mgr_codes and "FAC-MRG" not in mgr_codes

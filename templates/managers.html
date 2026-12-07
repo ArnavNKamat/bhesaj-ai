@@ -96,12 +96,12 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label for="mgr-username">Username</label>
     <input id="mgr-username" name="username" type="text" maxlength="50" autocomplete="off"
-           placeholder="e.g. mgr.universal" value="{{ form.get('username', '') }}" required>
+           placeholder="e.g. mgr.mapusa" value="{{ form.get('username', '') }}" required>
     {{ field_error(errors, 'username') }}
 
-    <label for="mgr-full-name">Full name</label>
+    <label for="mgr-full-name">Display label</label>
     <input id="mgr-full-name" name="full_name" type="text" maxlength="100"
-           placeholder="e.g. Rohan Prabhudesai" value="{{ form.get('full_name', '') }}" required>
+           placeholder="e.g. Manager (Mapusa)" value="{{ form.get('full_name', '') }}" required>
     {{ field_error(errors, 'full_name') }}
 
     <label for="mgr-password">Sign-in password (min. 8 characters)</label>

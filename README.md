@@ -1,24 +1,30 @@
 # BHESAJ AI — Predict. Prevent. Protect.
 
-BHESAJ AI is an AI-powered **Medicine Supply Intelligence Platform** that helps healthcare
-facilities monitor medicine inventory, spot shortages and surplus, reduce expiry wastage, and
-share stock across facilities.
+BHESAJ AI is a **Goa-inspired simulated Medicine Supply Intelligence Platform** designed to demonstrate how healthcare networks can monitor medicine inventory, predict shortages, reduce expiry wastage, coordinate inter-facility redistribution, and model daytime vs. 24-hour dispensary availability.
 
-> **Project status: Phase 3 — Predictive Stockout & Expiry Intelligence.**
-> Adds transparent, rule-based demand forecasting, day-by-day FEFO stockout projection,
-> safety-stock planning estimates, batch expiry wastage simulation, and the `/analytics/`
-> dashboard. Redistribution, procurement planning, and the AI assistant are **not** built yet.
+> **Demonstration Environment — 100% Synthetic Data**
+> 1. BHESAJ is a **Goa-inspired simulated medicine supply intelligence platform**.
+> 2. **All operational facilities, pharmacies, staff, contacts, and inventory records are synthetic.** No real pharmacies, real storefront photographs, real phone numbers, real patients, or real-world availability claims are used.
+> 3. The interactive Goa map uses **illustrative demonstration locations** and synthetic coordinates.
+> 4. Demand forecasting (WMA `1:2:3`), safety-stock estimates (`Z=1.65`), stockout projections, and FEFO expiry wastage calculations operate exclusively on **simulated consumption and batch history**.
+> 5. The read-only **AI Assistant** answers questions strictly from the application's synthetic demonstration database and never claims real-world pharmacy availability.
 
-All data in this repository is **synthetic**. No real facilities, patients or healthcare data
-are used or stored.
+## Tech Stack
 
-## Tech stack
+Python · Flask · SQLite · HTML5 · CSS3 · Vanilla JavaScript · Leaflet (illustrative map) · Canvas Charts · Werkzeug (password hashing) · pytest
 
-Python · Flask · SQLite · HTML5 · CSS3 · vanilla JavaScript · Werkzeug (password hashing) · pytest
+## Synthetic Goa Demonstration Network
 
-## Windows setup and run (PowerShell)
+`database/seed.py` and `database/goa_pharmacies_data.py` populate a coherent, completely fictional healthcare distribution network inspired by North and South Goa:
 
-Requires Python 3.10 or newer (`python --version`).
+- **10 Fictional Health Centres & Hospitals** (`FAC-PNJ` .. `FAC-PRN`): e.g. *Panaji Central Health Centre*, *Bambolim Medical Institute Store*, *Margao District Health Centre*, *Mapusa Regional Health Centre*, *Ponda Primary Health Centre*, *Vasco Community Health Centre*, *Canacona Primary Health Centre*, *Bicholim Community Health Centre*, *Curchorem Primary Health Centre*, and *Pernem Rural Clinic*.
+- **12 Fictional Pharmacies** (`PHM-PNJ` .. `PHM-PRN`): 8 in North Goa and 4 in South Goa, including **4 24-hour night-duty shift dispensaries** and **8 daytime shift dispensaries** to model overnight request queuing.
+- **15 Essential Medicines** (`MED-001` .. `MED-015`) with synthetic FEFO batches, 30-day consumption histories, deliveries, and intentional demonstration scenarios (critical Paracetamol shortage at Panaji, Bambolim surplus, Ponda Azithromycin expiry wastage, Canacona ORS short expiry, Margao delayed Amoxicillin delivery, Pernem insufficient-history edge case).
+- **Custom BHESAJ Vector Visuals**: All facility and dispensary cards use bespoke navy/teal/white SVG illustrations under `static/img/illustrations/` (zero external image scraping, zero stock/real storefront photos).
+
+## Windows Setup & Run (PowerShell)
+
+Requires Python 3.10+ (`python --version`).
 
 ```powershell
 # 1. Go to the project folder
@@ -27,198 +33,105 @@ cd bhesaj-ai
 # 2. Create and activate a virtual environment
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-#    (If PowerShell blocks the script, run once:
+#    (If PowerShell blocks activation once:
 #     Set-ExecutionPolicy -Scope CurrentUser RemoteSigned)
 
 # 3. Install dependencies
 pip install -r requirements.txt
 
-# 4. Create your local settings file and set a secret key
+# 4. Create your local environment file and set a secret key
 copy .env.example .env
 python -c "import secrets; print(secrets.token_hex(32))"
-#    Paste the printed value after SECRET_KEY= in the .env file
+#    Paste the generated value after SECRET_KEY= in .env
 
-# 5. Create the database tables, then load the synthetic demo data
+# 5. Initialize SQLite tables and load synthetic Goa demo data
 python -m database.init_db
 python -m database.seed
 
-# 6. Start the app
+# 6. Start the local server
 python app.py
 ```
 
 Open <http://127.0.0.1:5000> in your browser.
 
-Useful extras:
+Useful commands:
 
 ```powershell
-python -m pytest                    # run the automated tests
-python -m database.seed --reset     # wipe the database and reseed from scratch
-python -m database.init_db --reset  # delete the database and create empty tables
+python -m pytest                    # run the full automated test suite
+python -m database.seed --reset     # wipe and reseed the synthetic demo database
+python -m database.init_db --reset  # recreate empty database tables
 ```
 
-## Demo accounts
+## Optional Environment Variables (`.env`)
 
-The seed script creates these accounts. All share one password for local demos:
+- `SECRET_KEY` — required in non-test environments to sign session cookies.
+- `ADMIN_CONTACT_EMAIL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_TLS` — optional SMTP relay for demonstration Contact Admin and onboarding notifications (defaults cleanly to logging locally in `email_outbox`).
+- `GEMINI_API_KEY` / `BHESAJ_GEMINI_MODEL` (default `gemini-2.5-flash`) — optional Google Gemini API phrasing for the read-only AI Assistant.
+- `OPENAI_API_KEY` or `BHESAJ_LLM_API_KEY` + `BHESAJ_LLM_ENDPOINT` (`BHESAJ_LLM_MODEL`) — optional OpenAI-compatible LLM phrasing (falls back cleanly to verified Python Q&A when unset).
 
-| Username | Role | Sees |
-|---|---|---|
-| `admin` | Administrator | Everything, plus Users / Facilities / Medicines pages |
-| `manager.a` | Facility Manager | Panaji Central Health Centre only (can add batches) |
-| `manager.b` | Facility Manager | Margao District Health Centre only |
-| `manager.c` | Facility Manager | Ponda Primary Health Centre only |
-| `coordinator` | Supply Coordinator | Goa network-wide inventory & intelligence |
+## Seeded Accounts
 
-Default password: `BhesajDemo@2026`. To use a different one, set `BHESAJ_DEMO_PASSWORD` in
-`.env` before running `python -m database.seed --reset`. These are demonstration accounts only —
-create your own users and never reuse this password anywhere real.
+| Username | Display Label | Role | Scope |
+|---|---|---|---|
+| `admin` | Administrator | Administrator | Full network, Users, Facilities, Medicines, and Requests & Inbox (`/admin/requests`) |
+| `manager.a` | Manager (Panaji) | Facility Manager | Panaji Central Health Centre only (strictly isolated) |
+| `manager.b` | Manager (Margao) | Facility Manager | Margao District Health Centre only (strictly isolated) |
+| `manager.c` | Manager (Ponda) | Facility Manager | Ponda Primary Health Centre only (strictly isolated) |
+| `coordinator` | Supply Coordinator | Supply Coordinator | Goa network-wide inventory, analytics, redistribution, procurement & manager access |
 
-## What works in Phase 2
+Default seeded password: `BhesajDemo@2026` (override via `BHESAJ_DEMO_PASSWORD` before seeding).
 
-- **Login / logout** with Werkzeug-hashed passwords and signed session cookies.
-- **Server-side roles** (checked on every request, not just hidden in the menu):
-  - *Administrator* — manages users, facilities and medicines; manages inventory, batches,
-    consumption and deliveries across all active facilities; views full activity history.
-  - *Facility Manager* — views and manages batches, FEFO consumption, deliveries and activity
-    history for **their own facility only**.
-  - *Supply Coordinator* — read-only network-wide visibility across inventory, batches,
-    deliveries and audit history.
-- **Inventory Management Dashboard** (`/inventory/`) — displays medicines available, usable
-  inventory units, low-stock medicines, batches nearing expiry (≤30 days), expired batches
-  (excluded from usable totals), recent activity, and filters by search query, category,
-  facility, expiry status, and stock status.
-- **Batch Management** — add batches, inspect batch details and history, edit batch metadata
-  (without silently overwriting quantities), and record audited stock adjustments (`0 <= remaining <= received`).
-- **FEFO Consumption Recording** (`/inventory/consume`) — deducts stock from eligible
-  non-expired batches ordered earliest expiry first, splits across batches when needed, and
-  rolls back atomically if total usable stock is insufficient.
-- **Incoming Deliveries** (`/inventory/deliveries/`) — schedule shipments, track status
-  (`scheduled`, `in_transit`, `delayed`, `delivered`, `cancelled`), receive actual quantities
-  into a new or existing batch inside a transaction, and block duplicate receipts.
-- **Append-only Audit Log** (`/inventory/history`) — records user, facility, medicine, batch,
-  transaction type, previous/new quantities, delta and notes in `inventory_transactions`.
-- **Overview Dashboard & Chart APIs** (`/dashboard`, `/api/dashboard/charts`,
-  `/api/dashboard/medicine-series/<id>`) — Goa network KPIs, inventory health doughnut,
-  historical vs. forecasted medicine consumption line chart, stockout risk bars, expiry
-  window distribution, facility comparison, surplus-shortage matches, and recent alerts.
-- **Facilities, Reports & Workspaces** — Goa North/South facility network overview and
-  drilldowns (`/facilities/`), 5 role-scoped reports with CSV export (`/reports/`), read-only
-  redistribution preview (`/redistribution/`), procurement planning (`/procurement/`), and
-  settings (`/settings/`).
-- **Predictive Intelligence (`/analytics/`)** — read-only decision-support views for
-  demand forecasting (`/analytics/forecasting`), stockout risk (`/analytics/stockout`), and
-  batch expiry wastage (`/analytics/expiry`), strictly scoped by role and facility.
-- **Health check** — `GET /health` returns `{"status": "ok"}` (HTTP 503 if the database is down).
-- Input validation on every form, CSRF protection on every POST, friendly error pages, and
-  security headers (including a strict Content-Security-Policy — no inline scripts or styles).
+## Core Features
 
-## Project structure
+- **Public Portal (`/`)**: Includes a clear **Simulated Data** notice, live network counters, medicine availability finder (`/api/public/medicine-search`), illustrative Goa map (`/api/public/map`), **Contact Admin** form (`/contact-admin`), and **Request Manager Access** (`/apply-manager`).
+- **Role-Based Access Control & Strict Isolation**: Server-side role enforcement across `admin`, `supply_coordinator`, and `facility_manager`, CSRF protection on every state-changing POST, Werkzeug password hashing, and strict CSP headers (zero inline styles or scripts).
+- **Inventory, FEFO Consumption & Audit Log (`/inventory/`)**: Batch-level management, earliest-expiry-first consumption deductions, transactional delivery receipts (`/deliveries/`), and append-only `inventory_transactions` history.
+- **Real-Time Clock & Background Sync**: Live ticking clock (`static/js/app.js`) and silent 15s/20s background polling across `/dashboard`, `/facilities/`, `/pharmacies/` (`/pharmacies/api/live`), and `/` without reloading the page.
+- **Simulated Night Shift & Request Queue (`/facilities/`)**: Time-of-day preview (`Live`, `11:00`, `23:00`, `02:00`) and closed-facility medicine request queuing (`queued_until_open` -> `ready_for_pickup` / `dispatched`).
+- **Predictive Supply Intelligence (`/analytics/`)**:
+  - **Demand Forecasting (`/analytics/forecasting`)**: Weighted Moving Average (`1:2:3` over 3 complete 7-day periods).
+  - **Stockout Projection (`/analytics/stockout`)**: Day-by-day FEFO simulation and 7-day safety stock (`Z=1.65`).
+  - **Expiry Wastage (`/analytics/expiry`)**: Projected unused units across `<=7d`, `<=15d`, `<=30d`, and `<=60d` windows.
+- **Redistribution, Procurement, Reports & Settings**: Surplus-to-shortage advisory transfers (`/redistribution/`), replenishment planning (`/procurement/`), formula-safe CSV exports (`/reports/`), and Light/Dark theme + density + widget preferences (`/settings/`).
+- **Read-Only Site-Wide AI Assistant (`/api/assistant/ask`)**: Answers site navigation, facility/dispensary stock, analytics, and follow-up questions strictly from synthetic database truth, honoring Facility Manager isolation and optional Gemini/OpenAI phrasing.
 
-```
+## Project Structure
+
+```text
 bhesaj-ai/
-├── app.py                  Flask app factory and entry point
-├── config.py               Settings read from environment variables / .env
+├── app.py                        Flask app factory, CSP & request hooks
+├── config.py                     Environment configuration (no secrets in code)
 ├── requirements.txt
 ├── pytest.ini
-├── .env.example            Template for your private .env (never committed)
-├── .gitignore
+├── .env.example                  Template for local .env (ignored by Git)
 ├── database/
-│   ├── schema.sql          All 10 tables, constraints, triggers and indexes
-│   ├── db.py               Connection helper, transaction manager, schema upgrader
-│   ├── history.py          Audit-trail backfill for pre-existing / seeded stock
-│   ├── init_db.py          Creates/upgrades the tables safely
-│   └── seed.py             Loads synthetic demo data
-├── intelligence/           Transparent Phase 3 prediction engines (read-only)
-│   ├── forecasting.py        Weighted Moving Average demand forecasting
-│   ├── stockout.py           Day-by-day FEFO stockout & safety-stock engine
-│   └── expiry.py             FEFO batch expiry & wastage simulation
-├── models/                 SQL queries (parameterized), one file per area
-│   ├── user.py  facility.py  medicine.py  inventory.py  delivery.py  transaction.py
-├── routes/                 Flask blueprints
-│   ├── auth.py  dashboard.py  inventory.py  deliveries.py  analytics.py
-│   └── facilities.py  reports.py  workspace.py  admin.py  health.py
-├── services/               Logic shared by the routes
-│   ├── auth_service.py     Password hashing and login check
-│   ├── access_control.py   @login_required and @roles_required
-│   ├── security.py         CSRF token + safe-redirect check
-│   ├── validation.py       Form validation
-│   ├── dashboard_service.py  KPIs, charts, facility comparison, alerts
-│   ├── inventory_service.py  Dashboard KPIs, FEFO consumption, batch edits/adjustments
-│   ├── delivery_service.py   Transactional delivery receipt and status updates
-│   ├── analytics_service.py  Bulk-loaded orchestration for Modules A, B, and C
-│   ├── facilities_service.py Goa district network overview & facility drilldown
-│   └── reports_service.py    Report builders & formula-safe CSV export
-├── templates/              Jinja2 HTML pages
-├── static/css/style.css    Deep-navy & teal SaaS dashboard styles
-├── static/js/app.js        Password toggle, table search, confirmations, batch modal
-├── static/js/charts.js     CSP-safe local Canvas chart renderers
-└── tests/                  pytest suite
+│   ├── schema.sql                SQLite schema, constraints, triggers & indexes
+│   ├── db.py                     Connection helper & safe schema upgrades
+│   ├── goa_pharmacies_data.py    12 fictional Goa demonstration pharmacies
+│   ├── seed.py                   Synthetic Goa demo dataset generator (22 nodes)
+│   ├── history.py                Audit-trail backfill
+│   └── init_db.py                Database initializer
+├── intelligence/                 Read-only arithmetic prediction engines
+│   ├── forecasting.py            Weighted Moving Average (1:2:3)
+│   ├── stockout.py               Day-by-day FEFO stockout & safety stock
+│   └── expiry.py                 FEFO batch expiry wastage simulation
+├── models/                       Parameterized SQL data-access modules
+├── routes/                       Flask blueprints (public, auth, dashboard, inventory,
+│                                 deliveries, analytics, facilities, pharmacies,
+│                                 managers, reports, workspace, assistant, admin, health)
+├── services/                     Business logic, RBAC, email outbox & AI assistant
+├── templates/                    Jinja2 HTML5 templates (zero inline styles/emojis)
+├── static/
+│   ├── brand/                    BHESAJ SVG logos & favicon
+│   ├── img/illustrations/        6 bespoke navy/teal/white healthcare SVG illustrations
+│   ├── css/style.css             Responsive light/dark design system
+│   ├── js/                       CSP-safe vanilla JS modules & Canvas charts
+│   └── vendor/leaflet/           Local Leaflet library for illustrative Goa map
+└── tests/                        Comprehensive pytest suite including synthetic-data integrity
 ```
 
-## Database relationships
+## Security Notes
 
-```
-facilities 1──* users                 (a facility manager belongs to one facility)
-facilities 1──* inventory_batches *──1 medicines
-inventory_batches 1──* consumption    (daily usage is drawn from a specific batch)
-inventory_batches 1──0..1 deliveries  (a delivered shipment creates its batch)
-facilities 1──* deliveries *──1 medicines
-facilities 1──* procurement *──1 medicines,  users 1──* procurement (requested_by)
-medicines 1──* transfers,  facilities 1──* transfers (from and to),  users 1──* transfers
-alerts → optional links to facilities, medicines and inventory_batches
-```
-
-Key rules enforced by the database itself: foreign keys are switched on for every connection;
-`quantity_remaining` is never negative or above `quantity_received`; expiry must be after the
-received date; a batch number is unique per facility and medicine; a facility manager must have a
-facility (other roles must not); a transfer cannot go from a facility to itself.
-
-## Security notes
-
-- No secrets in the code: `SECRET_KEY` comes from `.env` (ignored by Git).
-- Passwords are stored only as salted Werkzeug hashes; login errors never reveal whether the
-  username exists.
-- All SQL uses `?` / named parameters — user input is never pasted into queries.
-- The `instance/` folder (holding the SQLite file) and `.env` are in `.gitignore`.
-- The dev server listens on `127.0.0.1` only. For anything beyond a local demo, run behind a
-  production server with HTTPS, set `SESSION_COOKIE_SECURE=1`, and add login rate limiting.
-
-## Predictive intelligence methodology (Phase 3)
-
-> **Important:** All predictions are transparent arithmetic estimates derived from historical
-> consumption and current inventory records. They are decision-support indicators, **not**
-> machine-learning predictions, clinical assessments, or guaranteed service-level outcomes.
-
-### 1. Demand forecasting (`intelligence/forecasting.py`)
-
-Uses a **Weighted Moving Average** across up to three trailing complete 7-day periods ending
-yesterday (`today - 1`), so incomplete current-day or partial starter weeks never skew totals:
-
-$$\text{Weighted Weekly Demand} = \frac{1 \cdot D_1 + 2 \cdot D_2 + 3 \cdot D_3}{1 + 2 + 3}$$
-
-$$\text{Daily Demand} = \frac{\text{Weighted Weekly Demand}}{7}, \qquad \text{Monthly Demand (30d)} = \text{Daily Demand} \times 30$$
-
-- Data-quality categories: **High** (3 complete 7-day periods), **Medium** (2 complete periods, weights `1:2`), **Low** (1 complete period), or **Insufficient data** (`< 1` complete 7-day period).
-- Missing consumption days are **not** silently treated as zero (the schema stores `quantity > 0` only).
-
-### 2. Stockout projection & safety stock (`intelligence/stockout.py`)
-
-- **Usable inventory:** Non-expired (`expiry_date >= today`), non-empty batches only. Pending deliveries are excluded from current usable stock.
-- **Day-by-day FEFO projection (60-day planning horizon):** Starts with current usable batches, drops batches as they expire, adds `scheduled`, `in_transit`, and future `delayed` deliveries only on their valid expected arrival dates (`>= today`), and deducts forecast daily demand in FEFO order. Overdue (`expected_date < today`) and `cancelled` deliveries are excluded.
-- **Safety stock planning estimate:** `Safety Stock = Z × Daily Demand Std Dev × √Lead Time`, using `Z = 1.65` (an assumed 95% one-sided planning target, not a real-world guarantee) and `Lead Time = 7 days`. Unavailable when historical data is insufficient.
-- **Stockout risk thresholds:** `CRITICAL` (≤ 3 days), `HIGH` (≤ 7 days), `MEDIUM` (≤ 14 days), `LOW` (> 14 days within horizon), `SAFE` (no stockout within 60-day horizon), `INSUFFICIENT_DATA`. Safety-stock breaches are flagged separately.
-
-### 3. Expiry intelligence (`intelligence/expiry.py`)
-
-- Simulates all active batches of a `(facility, medicine)` pair together in FEFO order so earlier-expiring batches absorb demand before later batches.
-- **Expiry risk thresholds:** `EXPIRED` (`< 0` days), `CRITICAL` (`0–7` days), `HIGH` (`8–15` days), `WARNING` (`16–30` days), `UPCOMING` (`31–60` days), `SAFE` (`> 60` days **only** when projected demand consumes the batch before expiry; otherwise elevated to `WARNING`), and `INSUFFICIENT_DATA`.
-- Predictions never automatically transfer or discard stock.
-
-### Limitations
-
-- Assumes recent 3-week weighted demand continues smoothly over the projection horizon (does not model seasonality, outbreaks, or clinic closures).
-- Scheduled incoming deliveries without batch expiry metadata are modeled with a 365-day virtual shelf life once they arrive on their expected date.
-
-## Not in Phase 3 (planned for later)
-
-AI chatbot assistant · automated redistribution recommendations · procurement planning ·
-editing/deactivating users, facilities and medicines.
+- No secrets in source code; `.env` and `instance/` are ignored by Git.
+- Parameterized SQL queries throughout; strict CSRF enforcement and `Content-Security-Policy: default-src 'self'`.
+- Demonstration system only — do not enter real patient information, real pharmacy registrations, or production passwords.

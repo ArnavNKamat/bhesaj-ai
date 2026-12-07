@@ -12,20 +12,20 @@ INLINE_STYLE_RE = re.compile(r"""\sstyle\s*=\s*["']""", re.IGNORECASE)
 META_CSRF_RE = re.compile(r'<meta\s+name="csrf-token"\s+content="([0-9a-f]+)"')
 
 
-def test_all_121_goa_pharmacies_seeded_with_hours_photos_contact_and_stock(db):
+def test_all_12_synthetic_goa_pharmacies_seeded_with_hours_illustrations_contact_and_stock(db):
     pharmacies = db.execute(
         "SELECT * FROM facilities WHERE facility_type = 'pharmacy' ORDER BY id"
     ).fetchall()
-    assert len(pharmacies) == 121
-    assert sum(1 for p in pharmacies if p["is_24_hours"] == 1) == 34
+    assert len(pharmacies) == 12
+    assert sum(1 for p in pharmacies if p["is_24_hours"] == 1) == 4
 
     for p in pharmacies:
         assert 14.9 <= p["latitude"] <= 15.8
         assert 73.6 <= p["longitude"] <= 74.3
         assert p["address"], p["code"]
-        assert p["phone"], p["code"]
-        assert p["email"] and "@" in p["email"], p["code"]
-        assert p["image_url"] and p["image_url"].startswith("/static/img/pharmacies/")
+        assert p["phone"] and "555-" in p["phone"], p["code"]
+        assert p["email"] and p["email"].endswith("@bhesaj.example"), p["code"]
+        assert p["image_url"] and p["image_url"].startswith("/static/img/illustrations/")
         stocked_count = db.execute(
             "SELECT COUNT(DISTINCT medicine_id) FROM inventory_batches WHERE facility_id = ? AND quantity_remaining > 0",
             (p["id"],),
@@ -36,42 +36,42 @@ def test_all_121_goa_pharmacies_seeded_with_hours_photos_contact_and_stock(db):
 def test_realtime_operating_hours_filtering_day_vs_night(login):
     coord = login("coordinator")
 
-    # Daytime (11:00): all 131 locations & 121 pharmacies are open
+    # Daytime (11:00): all 22 synthetic locations & 12 demo pharmacies are open
     day = coord.get("/facilities/api/markers?at_hour=11").get_json()
-    assert day["kpis"]["total_facilities"] == 131
-    assert day["kpis"]["pharmacies_count"] == 121
-    assert day["kpis"]["open_now_count"] == 131
-    assert day["kpis"]["open_pharmacies_count"] == 121
+    assert day["kpis"]["total_facilities"] == 22
+    assert day["kpis"]["pharmacies_count"] == 12
+    assert day["kpis"]["open_now_count"] == 22
+    assert day["kpis"]["open_pharmacies_count"] == 12
     assert day["kpis"]["closed_now_count"] == 0
     assert day["effective_hour"] == 11
 
-    # Night (23:00): only 2 24h hospitals + 34 24h pharmacies stay open (36 open, 95 closed)
+    # Night (23:00): only 2 24h hospitals + 4 simulated 24h pharmacies stay open (6 open, 16 closed)
     night_all = coord.get("/facilities/api/markers?at_hour=23").get_json()
-    assert night_all["kpis"]["open_now_count"] == 36
-    assert night_all["kpis"]["open_pharmacies_count"] == 34
-    assert night_all["kpis"]["closed_now_count"] == 95
+    assert night_all["kpis"]["open_now_count"] == 6
+    assert night_all["kpis"]["open_pharmacies_count"] == 4
+    assert night_all["kpis"]["closed_now_count"] == 16
     open_codes_23 = {m["code"] for m in night_all["markers"] if m["is_open"]}
-    assert {"FAC-BMB", "FAC-MRG", "PHM-PNJ", "PHM-BMB", "PHM-MRG", "PHM-UNV", "PHM-MNP", "PHM-WFV"}.issubset(open_codes_23)
+    assert {"FAC-BMB", "FAC-MRG", "PHM-PNJ", "PHM-BMB", "PHM-MRG", "PHM-PRV"} == open_codes_23
 
     # Filter specifically to pharmacies open at 02:00 AM
     open_night_phm = coord.get(
         "/facilities/api/markers?at_hour=2&facility_type=pharmacy&availability=open"
     ).get_json()
-    assert len(open_night_phm["markers"]) == 34
+    assert len(open_night_phm["markers"]) == 4
     assert all(m["is_pharmacy"] and m["is_24_hours"] for m in open_night_phm["markers"])
 
     # Filter to closed locations at 23:00
     closed_night = coord.get(
         "/facilities/api/markers?at_hour=23&availability=closed"
     ).get_json()
-    assert len(closed_night["markers"]) == 95
+    assert len(closed_night["markers"]) == 16
     assert all(not m["is_open"] for m in closed_night["markers"])
 
     # Dashboard chart API respects at_hour and exposes pharmacy/open KPIs
     dash_night = coord.get("/api/dashboard/charts?at_hour=23").get_json()
-    assert dash_night["kpis"]["pharmacies_count"] == 121
-    assert dash_night["kpis"]["open_facilities_count"] == 36
-    assert dash_night["kpis"]["open_pharmacies_count"] == 34
+    assert dash_night["kpis"]["pharmacies_count"] == 12
+    assert dash_night["kpis"]["open_facilities_count"] == 6
+    assert dash_night["kpis"]["open_pharmacies_count"] == 4
 
     # Invalid filter values rejected cleanly
     assert coord.get("/facilities/api/markers?at_hour=25").status_code == 400
@@ -184,9 +184,9 @@ def test_facility_manager_isolation_on_pharmacy_stock_and_requests(login, db):
         == 403
     )
 
-    # Manager A can see own facility + all 121 pharmacies (122 map markers)
+    # Manager A can see own facility + all 12 demo pharmacies (13 map markers)
     mgr_markers = manager_a.get("/facilities/api/markers").get_json()["markers"]
-    assert len(mgr_markers) == 122
+    assert len(mgr_markers) == 13
     assert "FAC-BMB" not in {m["code"] for m in mgr_markers}
 
     # Manager A can view pharmacy stock and queue/request medicine from pharmacies

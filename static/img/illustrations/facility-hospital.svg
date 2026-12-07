@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260" role="img" aria-label="District hospital facility illustration">
+  <defs>
+    <linearGradient id="sky" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1f33"/>
+      <stop offset="100%" stop-color="#15324e"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="260" fill="url(#sky)"/>
+  <circle cx="400" cy="52" r="64" fill="#14b8a6" fill-opacity="0.14"/>
+  <rect x="0" y="212" width="480" height="48" fill="#081829"/>
+  <rect x="92" y="106" width="84" height="106" rx="6" fill="#1e4266" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1.5"/>
+  <rect x="304" y="106" width="84" height="106" rx="6" fill="#1e4266" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1.5"/>
+  <rect x="160" y="54" width="160" height="158" rx="8" fill="#f8fafc"/>
+  <rect x="160" y="54" width="160" height="20" rx="6" fill="#0d9488"/>
+  <circle cx="240" cy="108" r="24" fill="#ccfbf1"/>
+  <path d="M235 94 h10 v9 h9 v10 h-9 v9 h-10 v-9 h-9 v-10 h9 z" fill="#0f766e"/>
+  <g fill="#cbd5e1">
+    <rect x="178" y="144" width="24" height="16" rx="3"/>
+    <rect x="212" y="144" width="24" height="16" rx="3"/>
+    <rect x="244" y="144" width="24" height="16" rx="3"/>
+    <rect x="278" y="144" width="24" height="16" rx="3"/>
+    <rect x="110" y="124" width="18" height="14" rx="2" fill="#94a3b8" fill-opacity="0.5"/>
+    <rect x="136" y="124" width="18" height="14" rx="2" fill="#94a3b8" fill-opacity="0.5"/>
+    <rect x="110" y="150" width="18" height="14" rx="2" fill="#94a3b8" fill-opacity="0.5"/>
+    <rect x="136" y="150" width="18" height="14" rx="2" fill="#94a3b8" fill-opacity="0.5"/>
+    <rect x="326" y="124" width="18" height="14" rx="2" fill="#94a3b8" fill-opacity="0.5"/>
+    <rect x="352" y="124" width="18" height="14" rx="2" fill="#94a3b8" fill-opacity="0.5"/>
+    <rect x="326" y="150" width="18" height="14" rx="2" fill="#94a3b8" fill-opacity="0.5"/>
+    <rect x="352" y="150" width="18" height="14" rx="2" fill="#94a3b8" fill-opacity="0.5"/>
+  </g>
+  <rect x="220" y="176" width="40" height="36" rx="4" fill="#0f766e"/>
+  <rect x="238" y="176" width="4" height="36" fill="#ccfbf1"/>
+</svg>

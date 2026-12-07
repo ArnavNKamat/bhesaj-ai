@@ -101,9 +101,9 @@ _SITE_GUIDE_TOPICS = [
         ),
         "title": "About BHESAJ Goa Platform",
         "answer": (
-            "BHESAJ (Predict. Prevent. Protect.) is an AI-powered medicine supply intelligence and Goa pharmacy finder platform. "
-            "Visitors on the public portal can check live open and 24-hour pharmacies, search medicine stock across Goa, and message the Administrator; "
-            "signed-in staff manage FEFO batch inventory, 7-day weighted demand forecasts, expiry alerts, night-queued requests, and inter-facility redistribution."
+            "BHESAJ (Predict. Prevent. Protect.) is a Goa-inspired simulated medicine supply intelligence platform built on 100% synthetic data. "
+            "No real pharmacies, storefront photos, or verified real-world stock availability are used; visitors explore Goa health centres and pharmacies, "
+            "while signed-in staff manage FEFO batch inventory, 7-day weighted demand forecasts, expiry alerts, night-queued requests, and inter-facility redistribution."
         ),
         "links": [
             {"label": "Overview Dashboard", "href": "/dashboard"},
@@ -146,8 +146,8 @@ _SITE_GUIDE_TOPICS = [
         ),
         "title": "Manager Onboarding & Unlisted Pharmacies",
         "answer": (
-            "Anyone wishing to manage an existing Goa pharmacy/health centre or add a new unlisted pharmacy can submit an application at /apply-manager (linked on the public portal and login page). "
-            "The Administrator reviews applications in Requests & Inbox (/admin/requests); upon approval, BHESAJ adds the manager account (and creates the new facility on the Goa map if unlisted) and emails login credentials to the applicant."
+            "To request manager access, submit an application at /apply-manager for an existing facility or propose a new dispensary node. "
+            "The Administrator reviews applications in Requests & Inbox (/admin/requests); upon approval, BHESAJ adds the manager account (and creates the facility on the illustrative Goa map if new) and logs login details in the notification outbox."
         ),
         "links": [
             {"label": "Admin Requests Inbox", "href": "/admin/requests", "roles": (ROLE_ADMIN,)},
@@ -887,9 +887,9 @@ def _build_rule_based_answer(question, user, ctx, history=None):
     if intent == "greeting":
         return {
             "answer": (
-                f"Hello! I can answer questions across {scope_label} and the whole BHESAJ platform—including "
-                "which Goa pharmacies are open now or 24h at night, pharmacy phone numbers/addresses/stock, "
-                "tracked medicines, health centres, night-queued requests, manager onboarding, or how any feature works."
+                f"Hello! I can answer questions across {scope_label} using BHESAJ's simulated Goa dataset—"
+                "including pharmacies open in the current or 24h night shift, medicine stock, "
+                "health centres, night-queued requests, FEFO expiry projections, or how any feature works."
             ),
             "facts": [
                 f"Active scope: {scope_label}.",
@@ -1309,7 +1309,7 @@ def _build_rule_based_answer(question, user, ctx, history=None):
             answer = (
                 f"{phm_match['name']} ({phm_match['town']}) is {availability_word} {time_desc} "
                 f"(hours: {h['hours_display']}). Address: {phm_match.get('address') or phm_match['town']}, "
-                f"Phone: {phm_match.get('phone') or 'N/A'}, Email: {email_val}.{miss_text}"
+                f"Phone: {phm_match.get('phone') or 'N/A'}, Email: {email_val}.{miss_text} (Simulated data.)"
             )
             facts = [
                 f"Operating hours: {h['hours_display']} ({h['open_status_label']}).",
@@ -1397,7 +1397,7 @@ def _build_rule_based_answer(question, user, ctx, history=None):
             extra = f" (+{len(open_phms) - 6} more)" if len(open_phms) > 6 else ""
             answer = (
                 f"{len(open_phms)} of {len(pool)} Goa pharmacy/pharmacies{scope_text} are open {time_desc} "
-                f"({cnt_24h} open 24h): {names}{extra}."
+                f"({cnt_24h} on 24h shift): {names}{extra}. (Simulated network data—not real-world availability.)"
             )
             if closed_phms:
                 answer += f" The other {len(closed_phms)} daytime pharmacies are closed {time_desc} and accept queued requests for morning release."
@@ -1744,9 +1744,9 @@ def _build_rule_based_answer(question, user, ctx, history=None):
         if not is_broad_summary_request:
             return {
                 "answer": (
-                    f"I can answer questions across {scope_label} and BHESAJ features—try asking about open or 24-hour Goa pharmacies, "
-                    "a store's phone/address/stock (e.g. 'What is Hindu Pharmacy's phone number?'), medicine categories, "
-                    "critical stockouts, FEFO expiry wastage, night-queued requests, manager onboarding (/apply-manager), or settings."
+                    f"I can answer questions across {scope_label} using BHESAJ's simulated Goa data—try asking about "
+                    "daytime or 24h pharmacies, a facility's stock (e.g. 'Is Panaji Central Pharmacy open at night?'), "
+                    "medicine categories, critical stockouts, FEFO expiry wastage, night-queued requests, onboarding (/apply-manager), or settings."
                 ),
                 "facts": [
                     f"Active scope: {scope_label} ({len(ctx['pharmacy_directory'])} Goa pharmacies, {len(ctx['health_centres'])} health centre(s), {len(ctx['medicines'])} medicines).",
@@ -1863,11 +1863,13 @@ def _maybe_rephrase_with_llm(question, result, ctx=None, history=None, bypass_te
         return result["answer"], "rule_based"
 
     system_prompt = (
-        "You are BHESAJ AI, the read-only assistant for the BHESAJ Goa healthcare & pharmacy platform. "
+        "You are BHESAJ AI, the read-only assistant for the BHESAJ Goa-inspired simulated healthcare & supply intelligence demo. "
+        "All facilities, pharmacies, operating shifts, and inventory counts are 100% synthetic demonstration data—NEVER claim "
+        "real-world pharmacy availability or invent external facility details. "
         "Answer the user's exact question directly, naturally, and accurately in 1-4 concise sentences "
         "using ONLY the provided verified_facts, baseline_answer, site_context, and recent conversation history. "
+        "Clearly distinguish internal simulated database calculations from real-world availability. "
         "Do NOT dump a generic executive KPI report unless the user asked for an overview or summary. "
-        "Never invent numbers, pharmacy names, credentials, or claims outside the provided verified context. "
         "Use plain text only with ZERO emojis."
     )
     site_context = {}

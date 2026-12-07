@@ -42,17 +42,17 @@ def test_site_wide_directory_catalog_centres_and_activity_queries(login):
     coord = login("coordinator")
 
     # Pharmacy phone/address/email
-    hindu = coord.post("/api/assistant/ask", json={"question": "What is the phone number and address of Hindu Pharmacy?"})
-    assert hindu.status_code == 200
-    hindu_ans = hindu.get_json()["answer"]
-    assert "Hindu Pharmacy Panaji" in hindu_ans
-    assert "+91 832 2223176" in hindu_ans
-    assert "Cunha Rivara Road" in hindu_ans
+    pnj = coord.post("/api/assistant/ask", json={"question": "What is the phone number and address of Panaji Central Pharmacy?"})
+    assert pnj.status_code == 200
+    pnj_ans = pnj.get_json()["answer"]
+    assert "Panaji Central Pharmacy" in pnj_ans
+    assert "+91 000 555-0111" in pnj_ans
+    assert "Simulated" in pnj_ans
 
-    # District breakdown
+    # District breakdown (North Goa has 8 fictional demo pharmacies)
     ng = coord.post("/api/assistant/ask", json={"question": "How many pharmacies are in North Goa?"})
     assert ng.status_code == 200
-    assert "79" in ng.get_json()["answer"]
+    assert "8" in ng.get_json()["answer"]
     assert "North Goa" in ng.get_json()["answer"]
 
     # Town filter
@@ -117,8 +117,8 @@ def test_followup_conversation_history_resolution(login):
     coord = login("coordinator")
 
     history = [
-        {"role": "user", "content": "Is Farmacia Universal open right now?"},
-        {"role": "assistant", "content": "Farmacia Universal (Panaji) is OPEN..."},
+        {"role": "user", "content": "Is Calangute Coast Pharmacy open right now?"},
+        {"role": "assistant", "content": "Calangute Coast Pharmacy (Calangute)..."},
     ]
     followup = coord.post(
         "/api/assistant/ask",
@@ -129,7 +129,7 @@ def test_followup_conversation_history_resolution(login):
     )
     assert followup.status_code == 200
     ans = followup.get_json()["answer"]
-    assert "Farmacia Universal" in ans
+    assert "Calangute Coast Pharmacy" in ans
     assert "Insulin" in ans
 
 

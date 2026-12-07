@@ -258,9 +258,9 @@
     <article class="panel" id="dashboard-map-section">
       <div class="panel-header-row">
         <div>
-          <h2>Goa Healthcare Network &amp; Pharmacies Map</h2>
+          <h2>Illustrative Goa Network Map</h2>
           <div class="badge-row">
-            <span class="muted small" id="map-marker-count">{{ data.map_markers|length }} facility marker(s) shown · synthetic inventory</span>
+            <span class="muted small" id="map-marker-count">{{ data.map_markers|length }} illustrative marker(s) shown</span>
             <span class="live-clock-pill" id="map-live-clock">
               Live {{ data.effective_time }} · {{ data.kpis.open_facilities_count }} open ({{ data.kpis.open_pharmacies_count }} pharmacies)
             </span>
@@ -423,6 +423,6 @@
 
 {% block scripts_extra %}
 <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/map.js', v='20261207b') }}" defer></script>
-<script src="{{ url_for('static', filename='js/dashboard.js', v='20261207b') }}" defer></script>
+<script src="{{ url_for('static', filename='js/map.js', v='20261207d') }}" defer></script>
+<script src="{{ url_for('static', filename='js/dashboard.js', v='20261207d') }}" defer></script>
 {% endblock %}

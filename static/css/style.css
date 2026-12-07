@@ -1502,15 +1502,17 @@ html[data-theme="dark"] .live-clock-pill {
   border-radius: var(--radius-sm);
   margin: 0.55rem 0 0.4rem;
   border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
   display: block;
 }
 .facility-card-photo {
   width: 100%;
-  height: 130px;
+  height: 136px;
   object-fit: cover;
   border-radius: var(--radius-sm);
   margin-bottom: 0.6rem;
   border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
   display: block;
 }
 .facility-hero-grid {
@@ -1708,6 +1710,36 @@ html[data-theme="dark"] .live-clock-pill {
 
 .pub-flash-wrap {
   padding-top: 0.75rem;
+}
+
+.pub-demo-strip {
+  background: var(--teal-50);
+  border-bottom: 1px solid var(--teal-100);
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+}
+
+.pub-demo-strip-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.85rem;
+  padding-top: 0.6rem;
+  padding-bottom: 0.6rem;
+}
+
+.pub-demo-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.65rem;
+  border-radius: 999px;
+  background: var(--navy-900);
+  color: var(--teal-100);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  flex-shrink: 0;
 }
 
 .pub-hero {

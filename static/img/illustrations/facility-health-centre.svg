@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260" role="img" aria-label="Community health centre facility illustration">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f2942"/>
+      <stop offset="100%" stop-color="#0f766e"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="260" fill="url(#bg)"/>
+  <circle cx="90" cy="54" r="56" fill="#5eead4" fill-opacity="0.14"/>
+  <rect x="0" y="212" width="480" height="48" fill="#081829"/>
+  <rect x="116" y="88" width="248" height="124" rx="10" fill="#f8fafc"/>
+  <path d="M104 94 L240 44 L376 94 Z" fill="#0d9488"/>
+  <circle cx="240" cy="126" r="22" fill="#ccfbf1"/>
+  <path d="M236 114 h8 v8 h8 v8 h-8 v8 h-8 v-8 h-8 v-8 h8 z" fill="#0f766e"/>
+  <g fill="#cbd5e1">
+    <rect x="140" y="122" width="38" height="26" rx="4"/>
+    <rect x="302" y="122" width="38" height="26" rx="4"/>
+    <rect x="140" y="162" width="38" height="26" rx="4"/>
+    <rect x="302" y="162" width="38" height="26" rx="4"/>
+  </g>
+  <rect x="218" y="166" width="44" height="46" rx="5" fill="#15324e"/>
+  <circle cx="253" cy="190" r="3" fill="#5eead4"/>
+</svg>

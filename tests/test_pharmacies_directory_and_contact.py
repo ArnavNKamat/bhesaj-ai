@@ -18,21 +18,21 @@ def test_pharmacies_directory_renders_all_roles_and_filters_medicines(login, db)
         html = resp.get_data(as_text=True)
         assert not INLINE_STYLE_RE.search(html), f"Inline style in /pharmacies/ for {role}"
         assert not EMOJI_RE.search(html), f"Emoji in /pharmacies/ for {role}"
-        assert 'id="phm-stat-total">121<' in html
+        assert 'id="phm-stat-total">12<' in html
         assert "tel:" in html
         assert "mailto:" in html
 
     coord = login("coordinator")
 
-    # Town filter & search (Hindu Pharmacy Panaji)
-    hindu_html = coord.get("/pharmacies/?q=Hindu+Pharmacy").get_data(as_text=True)
-    assert "Hindu Pharmacy Panaji" in hindu_html
-    assert "+918322223176" in hindu_html
-    assert "contact@hindupharmacy.goa.in" in hindu_html
+    # Town filter & search (Panaji Central Pharmacy)
+    pnj_html = coord.get("/pharmacies/?q=Panaji+Central").get_data(as_text=True)
+    assert "Panaji Central Pharmacy" in pnj_html
+    assert "+91000555-0111" in pnj_html
+    assert "panaji.central@bhesaj.example" in pnj_html
 
-    # Night availability filter (24h only = 34 pharmacies)
+    # Night availability filter (simulated 24h only = 4 demo pharmacies)
     night_html = coord.get("/pharmacies/?at_hour=23&availability=open").get_data(as_text=True)
-    assert "34 matching Goa pharmacies" in night_html
+    assert "4 matching Goa pharmacies" in night_html
 
     # Medicine filter: has Insulin vs needs Insulin vs low stock restock
     insulin_id = db.execute("SELECT id FROM medicines WHERE code = 'MED-009'").fetchone()[0]
@@ -44,13 +44,13 @@ def test_pharmacies_directory_renders_all_roles_and_filters_medicines(login, db)
     low_need_html = coord.get("/pharmacies/?stock_state=low").get_data(as_text=True)
     assert "Low:" in low_need_html
 
-    # Detail page for a pharmacy renders photo, contact phone/email, Medicines available & needed
-    hnd_id = db.execute("SELECT id FROM facilities WHERE code = 'PHM-HND'").fetchone()[0]
-    detail_html = coord.get(f"/facilities/{hnd_id}").get_data(as_text=True)
-    assert "Medicines available at Hindu Pharmacy Panaji" in detail_html
+    # Detail page for a pharmacy renders SVG illustration, contact, Medicines available & needed
+    pnj_id = db.execute("SELECT id FROM facilities WHERE code = 'PHM-PNJ'").fetchone()[0]
+    detail_html = coord.get(f"/facilities/{pnj_id}").get_data(as_text=True)
+    assert "Medicines available at Panaji Central Pharmacy" in detail_html
     assert "Medicines needed here" in detail_html
-    assert "tel:+918322223176" in detail_html
-    assert "mailto:contact@hindupharmacy.goa.in" in detail_html
+    assert "tel:+91000555-0111" in detail_html
+    assert "mailto:panaji.central@bhesaj.example" in detail_html
     assert not INLINE_STYLE_RE.search(detail_html)
     assert not EMOJI_RE.search(detail_html)
 
@@ -68,7 +68,7 @@ def test_pharmacy_contact_api_with_csrf_and_manager_isolation(db_path, db):
     mgr_login = mgr.get("/login").get_data(as_text=True)
     mgr.post("/login", data={"username": "manager.a", "password": PASSWORD, "csrf_token": extract_csrf_token(mgr_login)})
 
-    phm_hnd_id = db.execute("SELECT id FROM facilities WHERE code = 'PHM-HND'").fetchone()[0]
+    phm_pnj_id = db.execute("SELECT id FROM facilities WHERE code = 'PHM-PNJ'").fetchone()[0]
     fac_bmb_id = db.execute("SELECT id FROM facilities WHERE code = 'FAC-BMB'").fetchone()[0]
     med_id = db.execute("SELECT id FROM medicines WHERE code = 'MED-009'").fetchone()[0]
 
@@ -78,7 +78,7 @@ def test_pharmacy_contact_api_with_csrf_and_manager_isolation(db_path, db):
     # Missing CSRF blocked
     assert (
         mgr.post(
-            f"/facilities/api/contact/{phm_hnd_id}",
+            f"/facilities/api/contact/{phm_pnj_id}",
             json={"contact_method": "email", "subject": "Stock check", "message": "Need 20 units"},
         ).status_code
         == 400
@@ -86,7 +86,7 @@ def test_pharmacy_contact_api_with_csrf_and_manager_isolation(db_path, db):
 
     # Valid CSRF succeeds and logs inquiry
     ok_resp = mgr.post(
-        f"/facilities/api/contact/{phm_hnd_id}",
+        f"/facilities/api/contact/{phm_pnj_id}",
         json={
             "contact_method": "email",
             "medicine_id": med_id,
@@ -97,8 +97,8 @@ def test_pharmacy_contact_api_with_csrf_and_manager_isolation(db_path, db):
     )
     assert ok_resp.status_code == 201
     inq = ok_resp.get_json()["inquiry"]
-    assert inq["facility_id"] == phm_hnd_id
-    assert inq["contact_target"] == "contact@hindupharmacy.goa.in"
+    assert inq["facility_id"] == phm_pnj_id
+    assert inq["contact_target"] == "panaji.central@bhesaj.example"
 
     # Cross-health-centre contact rejected (403)
     assert (
@@ -112,7 +112,7 @@ def test_pharmacy_contact_api_with_csrf_and_manager_isolation(db_path, db):
 
     # Validation checks
     bad_resp = mgr.post(
-        f"/facilities/api/contact/{phm_hnd_id}",
+        f"/facilities/api/contact/{phm_pnj_id}",
         json={"contact_method": "pigeon", "subject": "a", "message": "b"},
         headers={"X-CSRFToken": meta_csrf},
     )

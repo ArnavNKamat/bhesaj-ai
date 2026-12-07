@@ -37,6 +37,10 @@
       {{ field_error(errors, 'password') }}
       <button type="submit" class="btn btn-primary btn-block">Sign in</button>
     </form>
+    <div class="login-links">
+      <a class="link-action small" href="{{ url_for('public.apply_manager') }}">Request manager access / add unlisted pharmacy</a>
+      <a class="link-action small" href="{{ url_for('public.home') }}">Back to public Goa pharmacy map</a>
+    </div>
     <p class="muted small">Demonstration system: synthetic data only. No patient information is stored.</p>
   </div>
 </div>

@@ -12,6 +12,7 @@ from routes import (
     inventory,
     managers,
     pharmacies,
+    public,
     reports,
     workspace,
 )
@@ -20,6 +21,7 @@ from routes import (
 def register_blueprints(app):
     """Attach every blueprint to the Flask app."""
     for module in (
+        public,
         auth,
         dashboard,
         inventory,

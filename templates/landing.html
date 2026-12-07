@@ -1,0 +1,540 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Goa Medicine &amp; Pharmacy Finder{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
+{% endblock %}
+{% block guest %}
+<header class="pub-header">
+  <div class="pub-container pub-header-inner">
+    <a class="pub-brand" href="{{ url_for('public.home') }}" aria-label="BHESAJ Home">
+      <img src="{{ url_for('static', filename='brand/bhesaj-logo-dark.svg') }}"
+           alt="BHESAJ — Predict. Prevent. Protect."
+           width="186"
+           height="40">
+    </a>
+
+    <button type="button"
+            id="pub-nav-toggle"
+            class="pub-nav-toggle"
+            aria-label="Toggle navigation menu"
+            aria-controls="pub-nav-menu"
+            aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <line x1="3" y1="6" x2="21" y2="6"></line>
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="3" y1="18" x2="21" y2="18"></line>
+      </svg>
+    </button>
+
+    <div class="pub-nav-drawer" id="pub-nav-menu">
+      <nav class="pub-nav-links" aria-label="Public navigation">
+        <a href="#find-medicine">Find Medicine</a>
+        <a href="#live-map">Goa Map</a>
+        <a href="#featured-pharmacies">24h Pharmacies</a>
+        <a href="#for-managers">For Managers</a>
+        <a href="#contact-admin">Contact Admin</a>
+      </nav>
+      <div class="pub-header-actions">
+        <a class="btn btn-pub-outline btn-sm" href="{{ url_for('public.apply_manager') }}">Become a Manager</a>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('auth.login') }}">Staff Sign In</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="pub-main">
+  <div class="pub-container pub-flash-wrap">
+    {% include "_flash.html" %}
+  </div>
+
+  <section class="pub-hero" aria-label="BHESAJ Goa Network Overview">
+    <div class="pub-container pub-hero-grid">
+      <div class="pub-hero-content">
+        <div class="pub-status-pill">
+          <span class="pub-status-dot" aria-hidden="true"></span>
+          <span>Live Goa Network · <span id="pub-hero-time" data-live-clock>{{ effective_time }}:00</span> · <span id="pub-hero-open-count">{{ kpis.open_pharmacies_count }}</span> Pharmacies Open Now</span>
+        </div>
+        <h1>Find Open Goa Pharmacies &amp; Essential Medicines in Real Time</h1>
+        <p class="pub-hero-sub">
+          BHESAJ connects patients, hospitals, community health centres, and {{ kpis.total_pharmacies }} verified pharmacies across North and South Goa. Locate 24-hour night counters, check medicine stock across towns, and contact pharmacy desks directly without signing in.
+        </p>
+
+        <form id="pub-hero-search-form" class="pub-hero-search" role="search" aria-label="Quick medicine search">
+          <label for="pub-hero-q" class="sr-only">Search medicine name, salt, or code</label>
+          <input id="pub-hero-q"
+                 type="search"
+                 placeholder="Search medicine (e.g. Paracetamol, Insulin, Amoxicillin, ORS)"
+                 value="{{ med_query }}">
+          <button type="submit" class="btn btn-primary">Search Now</button>
+        </form>
+
+        <div class="pub-hero-chips" aria-label="Popular medicine shortcuts">
+          <span class="pub-chip-label">Popular:</span>
+          {% for sample in ('Paracetamol', 'Insulin', 'Amoxicillin', 'Cetirizine', 'Salbutamol', 'ORS') %}
+          <button type="button" class="pub-hero-chip" data-pub-med-chip="{{ sample }}">{{ sample }}</button>
+          {% endfor %}
+        </div>
+
+        <div class="pub-trust-strip" aria-label="Network highlights">
+          <div class="pub-trust-item">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polyline points="12 7 12 12 15.5 14"></polyline>
+            </svg>
+            <span>Live day &amp; 24/7 night hours</span>
+          </div>
+          <div class="pub-trust-item">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"></path>
+              <circle cx="12" cy="11" r="2.2"></circle>
+            </svg>
+            <span>North &amp; South Goa coverage</span>
+          </div>
+          <div class="pub-trust-item">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 3.1 5.2 2 2 0 0 1 5.1 3h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.4 2.1L9.1 11a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.6 2.9.7A2 2 0 0 1 22 16.9z"></path>
+            </svg>
+            <span>Direct pharmacy phone &amp; email</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pub-hero-visual">
+        <div class="pub-showcase-frame">
+          <img src="{{ url_for('static', filename='img/pharmacies/real/medplus-bengaluru-2026-jpg.jpg') }}"
+               alt="24-hour Indian pharmacy storefront connected to BHESAJ Goa"
+               class="pub-showcase-img"
+               width="640"
+               height="360">
+          <div class="pub-showcase-badge-row">
+            <span class="pub-glass-tag">{{ kpis.total_locations }} Active Goa Locations</span>
+            <span class="pub-glass-tag pub-glass-tag-teal">Open 24h Network</span>
+          </div>
+        </div>
+
+        <div class="pub-kpi-grid" aria-label="Live Goa network numbers">
+          <div class="pub-kpi-card">
+            <div class="pub-kpi-label">Pharmacies Listed</div>
+            <div class="pub-kpi-value" id="pub-stat-pharmacies">{{ kpis.total_pharmacies }}</div>
+            <div class="pub-kpi-sub">Across North &amp; South Goa</div>
+          </div>
+          <div class="pub-kpi-card">
+            <div class="pub-kpi-label">Open Right Now (<span id="pub-kpi-hm" data-live-time-hm>{{ effective_time }}</span>)</div>
+            <div class="pub-kpi-value" id="pub-stat-open-pharmacies">{{ kpis.open_pharmacies_count }}</div>
+            <div class="pub-kpi-sub" id="pub-stat-open-sub">{{ kpis.closed_pharmacies_count }} closed · auto-queued after hours</div>
+          </div>
+          <div class="pub-kpi-card">
+            <div class="pub-kpi-label">24-Hour Pharmacies</div>
+            <div class="pub-kpi-value" id="pub-stat-24h">{{ kpis.open_24h_pharmacies }}</div>
+            <div class="pub-kpi-sub">Round-the-clock night desks</div>
+          </div>
+          <div class="pub-kpi-card">
+            <div class="pub-kpi-label">Health Centres Tracked</div>
+            <div class="pub-kpi-value" id="pub-stat-centres">{{ kpis.total_centres }}</div>
+            <div class="pub-kpi-sub">{{ kpis.total_medicines }} essential medicines monitored</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pub-band" id="find-medicine" aria-label="Search medicines across Goa pharmacies">
+    <div class="pub-container">
+      <div class="pub-section-head">
+        <div>
+          <span class="pub-eyebrow">Real-Time Stock Lookup</span>
+          <h2>Search Any Medicine Across Goa Pharmacies</h2>
+          <p class="muted">Compare open and 24-hour pharmacies carrying the medicine you need, inspect stock status, and reach pharmacy counters immediately.</p>
+        </div>
+        <span class="live-clock-pill" id="pub-search-clock">Network time: {{ effective_time }}</span>
+      </div>
+
+      <div class="pub-surface-card">
+        <form id="public-medicine-search-form" method="get" action="{{ url_for('public.home') }}#find-medicine" class="pub-search-grid">
+          <div>
+            <label for="pub-med-q">Medicine name, generic salt or code</label>
+            <input id="pub-med-q" name="q" type="search" value="{{ med_query }}"
+                   placeholder="e.g. Paracetamol, Insulin, Amoxicillin, ORS">
+          </div>
+          <div>
+            <label for="pub-med-town">Town / locality</label>
+            <select id="pub-med-town" name="town">
+              <option value="">All Goa towns ({{ towns|length }})</option>
+              {% for t in towns %}
+              <option value="{{ t }}" {% if selected_town == t %}selected{% endif %}>{{ t }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="pub-med-avail">Hours filter</label>
+            <select id="pub-med-avail" name="availability">
+              <option value="">All pharmacies</option>
+              <option value="open">Open right now</option>
+              <option value="24h">Open 24h only</option>
+            </select>
+          </div>
+          <div class="pub-search-submit">
+            <button type="submit" class="btn btn-primary btn-block">Find Medicine</button>
+          </div>
+        </form>
+
+        <div class="public-quick-chips" aria-label="Quick medicine searches">
+          <span class="muted small">Essential medicines:</span>
+          {% for sample in ('Paracetamol', 'Insulin', 'Amoxicillin', 'Cetirizine', 'Salbutamol', 'ORS', 'Metformin', 'Azithromycin') %}
+          <button type="button" class="ai-chip" data-pub-med-chip="{{ sample }}">{{ sample }}</button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div id="public-medicine-results" class="public-med-results" aria-live="polite">
+        {% if med_results and med_results.matched_medicines %}
+          {% for item in med_results.matched_medicines %}
+          <div class="panel">
+            <div class="panel-header-row">
+              <h3>{{ item.name }} ({{ item.code }}) — {{ item.carrying_count }} pharmacy/pharmacies stocking</h3>
+              <span class="badge badge-neutral">{{ item.not_carrying_count }} do not carry</span>
+            </div>
+            {% if item.pharmacies %}
+            <div class="pharmacy-directory-grid">
+              {% for p in item.pharmacies[:9] %}
+              <article class="facility-card">
+                {% if p.image_url %}
+                <img class="facility-card-photo" src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">
+                {% endif %}
+                <div class="facility-card-top">
+                  <div>
+                    <strong>{{ p.name }}</strong>
+                    <div class="muted small">{{ p.town }} · {{ p.hours_display }}</div>
+                    <div class="muted small">{{ p.address }}</div>
+                  </div>
+                  <span class="badge {% if p.open_status == 'open_24h' %}badge-ok{% elif p.open_status == 'open' %}badge-info{% else %}badge-neutral{% endif %}">{{ p.open_status_label }}</span>
+                </div>
+                <div class="contact-btn-row">
+                  {% if p.phone %}<a class="btn btn-light btn-sm" href="tel:{{ p.phone|replace(' ', '') }}">Call {{ p.phone }}</a>{% endif %}
+                  {% if p.email %}<a class="btn btn-light btn-sm" href="mailto:{{ p.email }}">Email</a>{% endif %}
+                  <span class="badge {% if p.stock_status == 'Low stock' %}badge-low{% else %}badge-ok{% endif %}">{{ p.stock_status }}</span>
+                  <button type="button" class="btn btn-light btn-sm" data-pub-locate-id="{{ p.id }}">Locate on map</button>
+                </div>
+              </article>
+              {% endfor %}
+            </div>
+            {% else %}
+            <p class="empty">No matching pharmacies currently have stock matching your filters.</p>
+            {% endif %}
+          </div>
+          {% endfor %}
+        {% elif med_query %}
+          <div class="panel">
+            <p class="empty">No catalog medicine matched "{{ med_query }}". Try Paracetamol, Amoxicillin, Insulin, or Cetirizine.</p>
+          </div>
+        {% else %}
+          <div id="featured-pharmacies" class="pub-featured-wrap">
+            <div class="panel-header-row">
+              <div>
+                <h3>Featured 24-Hour &amp; Open Goa Pharmacies</h3>
+                <p class="muted small">Representative pharmacies across Panaji, Margao, Mapusa, Vasco, and Ponda. Search any medicine above to filter live availability.</p>
+              </div>
+              <a class="btn btn-light btn-sm" href="#live-map">Browse all {{ kpis.total_pharmacies }} pharmacies on map</a>
+            </div>
+            <div class="pharmacy-directory-grid">
+              {% for p in featured_pharmacies %}
+              <article class="facility-card pub-featured-card">
+                {% if p.image_url %}
+                <img class="facility-card-photo" src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">
+                {% endif %}
+                <div class="facility-card-top">
+                  <div>
+                    <strong>{{ p.name }}</strong>
+                    <div class="muted small">{{ p.town }}, {{ p.district }} · {{ p.hours_display }}</div>
+                    <div class="muted small">{{ p.address }}</div>
+                  </div>
+                  <span class="badge {% if p.open_status == 'open_24h' %}badge-ok{% elif p.open_status == 'open' %}badge-info{% else %}badge-neutral{% endif %}">{{ p.open_status_label }}</span>
+                </div>
+                <div class="pub-card-meta muted small">
+                  <span>{{ p.medicines_stocked }} / 15 essential medicines stocked</span>
+                  {% if p.missing_medicines %}
+                  <span>· {{ p.missing_medicines|length }} out of stock</span>
+                  {% endif %}
+                </div>
+                <div class="contact-btn-row">
+                  {% if p.phone %}<a class="btn btn-light btn-sm" href="tel:{{ p.phone|replace(' ', '') }}">Call</a>{% endif %}
+                  {% if p.email %}<a class="btn btn-light btn-sm" href="mailto:{{ p.email }}">Email</a>{% endif %}
+                  <button type="button" class="btn btn-primary btn-sm" data-pub-locate-id="{{ p.id }}">Inspect on map</button>
+                </div>
+              </article>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <section class="pub-band pub-band-tinted" id="live-map" aria-label="Interactive public Goa pharmacies and facilities map">
+    <div class="pub-container">
+      <div class="pub-section-head">
+        <div>
+          <span class="pub-eyebrow">Live Geospatial Directory</span>
+          <h2>Interactive Goa Pharmacy &amp; Healthcare Map</h2>
+          <p class="muted" id="pub-map-count">{{ markers|length }} location(s) shown across Goa</p>
+        </div>
+        <div class="badge-row">
+          <span class="live-clock-pill" id="pub-map-clock">Live {{ effective_time }} · {{ kpis.open_now_count }} open</span>
+          <button type="button" id="pub-map-fit" class="btn btn-light btn-sm">Reset &amp; Fit Goa</button>
+        </div>
+      </div>
+
+      <div class="pub-surface-card">
+        <div class="filter-grid">
+          <div>
+            <label for="pub-map-search">Search pharmacy or town</label>
+            <input id="pub-map-search" type="search" placeholder="e.g. Margao, Calangute, Farmacia">
+          </div>
+          <div>
+            <label for="pub-map-district">District</label>
+            <select id="pub-map-district">
+              <option value="">All Goa</option>
+              <option value="North Goa">North Goa</option>
+              <option value="South Goa">South Goa</option>
+            </select>
+          </div>
+          <div>
+            <label for="pub-map-type">Facility type</label>
+            <select id="pub-map-type">
+              <option value="">All centres &amp; pharmacies</option>
+              <option value="pharmacy">Pharmacies only ({{ kpis.total_pharmacies }})</option>
+              <option value="health_centre">Health centres ({{ kpis.total_centres }})</option>
+            </select>
+          </div>
+          <div>
+            <label for="pub-map-avail">Availability</label>
+            <select id="pub-map-avail">
+              <option value="">Open &amp; Closed</option>
+              <option value="open">Open right now</option>
+              <option value="24h">Open 24h</option>
+              <option value="closed">Closed now</option>
+            </select>
+          </div>
+          <div>
+            <label for="pub-map-hour">Time-of-day preview</label>
+            <select id="pub-map-hour">
+              <option value="" data-live-option-prefix="Live">Live ({{ effective_time }})</option>
+              <option value="11">Daytime (11:00)</option>
+              <option value="23">Night (23:00 · 24h only)</option>
+              <option value="02">Late night (02:00 · 24h only)</option>
+            </select>
+          </div>
+        </div>
+
+        <script type="application/json" id="public-markers-data">{{ markers|tojson }}</script>
+
+        <div class="goa-map-layout public-map-gap">
+          <div>
+            <div id="pub-tile-fallback" class="notice-banner" hidden>
+              External street map tiles are temporarily unreachable; built-in Goa boundaries and markers remain interactive.
+            </div>
+            <div id="public-goa-map" class="goa-map-dashboard" role="region" aria-label="Interactive Goa pharmacies map"></div>
+            <div class="map-legend">
+              <span class="legend-item"><span class="legend-dot legend-dot-healthy"></span> Health centre (Open)</span>
+              <span class="legend-item"><span class="legend-dot legend-dot-pharmacy"></span> Pharmacy (Rx / 24h)</span>
+              <span class="legend-item"><span class="legend-dot legend-dot-closed"></span> Closed now</span>
+            </div>
+          </div>
+          <aside class="map-detail-inset pub-map-inspector" id="public-map-detail" aria-live="polite">
+            <p class="muted small">Click any Goa pharmacy badge (<code>Rx</code> / <code>Rx 24h</code>) or health centre marker to view its storefront photo, address, hours, phone, email, and out-of-stock medicines.</p>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pub-band" aria-label="How BHESAJ serves Goa healthcare">
+    <div class="pub-container">
+      <div class="pub-section-head">
+        <div>
+          <span class="pub-eyebrow">Built For Goa Healthcare</span>
+          <h2>One Verified Network for Citizens, Chemists &amp; Coordinators</h2>
+        </div>
+      </div>
+
+      <div class="pub-pillars-grid">
+        <article class="pub-pillar-card">
+          <div class="pub-pillar-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </div>
+          <h3>For Patients &amp; Families</h3>
+          <p class="muted">Find open daytime and 24-hour pharmacies near Panaji, Margao, Mapusa, Vasco, and Ponda before travelling, with direct store phone and email links.</p>
+        </article>
+
+        <article class="pub-pillar-card">
+          <div class="pub-pillar-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 9l9-6 9 6v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+              <polyline points="9 22 9 12 15 12 15 22"></polyline>
+            </svg>
+          </div>
+          <h3>For Pharmacy &amp; Clinic Managers</h3>
+          <p class="muted">Manage FEFO medicine batches, monitor expiry risk, handle after-hours queued requests, or register an unlisted Goa pharmacy to appear on the map.</p>
+        </article>
+
+        <article class="pub-pillar-card">
+          <div class="pub-pillar-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+          </div>
+          <h3>For Supply Coordinators</h3>
+          <p class="muted">Forecast stockouts early across all {{ kpis.total_locations }} locations, balance surplus transfers across Goa districts, and respond rapidly to urgent public queries.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="pub-band pub-band-tight" id="for-managers" aria-label="Manager onboarding and pharmacy registration">
+    <div class="pub-container">
+      <div class="pub-cta-banner">
+        <div class="pub-cta-copy">
+          <span class="pub-eyebrow pub-eyebrow-light">Pharmacy &amp; Facility Onboarding</span>
+          <h2>Manage a Goa Pharmacy or Health Centre?</h2>
+          <p>
+            Apply to manage an existing listed location—or submit full store hours, street address, and contact details for an unlisted Goa pharmacy to have it verified and added to the live BHESAJ map. Once approved, the Administrator emails your sign-in credentials.
+          </p>
+        </div>
+        <div class="pub-cta-actions">
+          <a class="btn btn-primary" href="{{ url_for('public.apply_manager') }}">Request Manager Access / Add Pharmacy</a>
+          <a class="btn btn-pub-outline" href="{{ url_for('auth.login') }}">Existing Staff Sign In</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pub-band pub-band-tinted" id="contact-admin" aria-label="Send a message to Administrator email">
+    <div class="pub-container">
+      <div class="contact-panel-grid">
+        <div class="pub-contact-info">
+          <span class="pub-eyebrow">Network Support</span>
+          <h2>Message the BHESAJ Administrator</h2>
+          <p class="muted">
+            Questions about pharmacy hours, stock availability, or listing corrections across Goa? Send a message straight to <strong>{{ admin_email }}</strong>.
+          </p>
+
+          <div class="pub-info-list">
+            <div class="pub-info-row">
+              <div class="pub-info-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                  <path d="M22 7l-10 6L2 7"></path>
+                </svg>
+              </div>
+              <div>
+                <strong>Direct Admin Inbox</strong>
+                <div class="muted small">Messages are logged immediately and forwarded to {{ admin_email }}.</div>
+              </div>
+            </div>
+
+            <div class="pub-info-row">
+              <div class="pub-info-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="8.5" cy="7" r="4"></circle>
+                  <line x1="20" y1="8" x2="20" y2="14"></line>
+                  <line x1="23" y1="11" x2="17" y2="11"></line>
+                </svg>
+              </div>
+              <div>
+                <strong>Want Manager Access or New Store Listing?</strong>
+                <div class="muted small">Submit your pharmacy license and hours on <a class="link-action" href="{{ url_for('public.apply_manager') }}">Become a Manager</a>.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pub-surface-card">
+          <h3>Send Inquiry to Administrator</h3>
+          <form id="public-contact-admin-form" method="post" action="{{ url_for('public.contact_admin') }}" class="map-request-form" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="filter-grid">
+              <div>
+                <label for="contact-sender-name">Your name</label>
+                <input id="contact-sender-name" name="sender_name" type="text" maxlength="100"
+                       value="{{ contact_form.get('sender_name', '') }}" required>
+                {{ field_error(errors, 'sender_name') }}
+              </div>
+              <div>
+                <label for="contact-sender-email">Your email</label>
+                <input id="contact-sender-email" name="sender_email" type="email" maxlength="120"
+                       value="{{ contact_form.get('sender_email', '') }}" required>
+                {{ field_error(errors, 'sender_email') }}
+              </div>
+            </div>
+            <div class="filter-grid">
+              <div>
+                <label for="contact-sender-phone">Phone number <span class="muted small">(optional)</span></label>
+                <input id="contact-sender-phone" name="sender_phone" type="text" maxlength="40"
+                       value="{{ contact_form.get('sender_phone', '') }}">
+              </div>
+              <div>
+                <label for="contact-admin-subject">Subject</label>
+                <input id="contact-admin-subject" name="subject" type="text" maxlength="160"
+                       value="{{ contact_form.get('subject', '') }}" required>
+                {{ field_error(errors, 'subject') }}
+              </div>
+            </div>
+            <label for="contact-admin-message">Message to Administrator</label>
+            <textarea id="contact-admin-message" name="message" rows="4" maxlength="1500" required>{{ contact_form.get('message', '') }}</textarea>
+            {{ field_error(errors, 'message') }}
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">Send Message to Admin</button>
+            </div>
+            <div id="public-contact-feedback" hidden></div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="pub-footer-wrap">
+  <div class="pub-container pub-footer-grid">
+    <div>
+      <img src="{{ url_for('static', filename='brand/bhesaj-logo-dark.svg') }}"
+           alt="BHESAJ — Predict. Prevent. Protect."
+           width="172"
+           height="38">
+      <p class="pub-footer-copy">
+        Goa Healthcare Supply &amp; Pharmacy Availability Portal. Real-time operating hours, FEFO inventory intelligence, and inter-facility coordination.
+      </p>
+    </div>
+    <div>
+      <h4>Public Portal</h4>
+      <ul class="pub-footer-list">
+        <li><a href="#find-medicine">Find Medicine</a></li>
+        <li><a href="#live-map">Interactive Goa Map</a></li>
+        <li><a href="#featured-pharmacies">24-Hour Pharmacies</a></li>
+        <li><a href="#contact-admin">Contact Administrator</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Pharmacy &amp; Staff</h4>
+      <ul class="pub-footer-list">
+        <li><a href="{{ url_for('public.apply_manager') }}">Request Manager Access</a></li>
+        <li><a href="{{ url_for('public.apply_manager') }}">Add Unlisted Pharmacy</a></li>
+        <li><a href="{{ url_for('auth.login') }}">Staff Sign In</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="pub-container pub-footer-bottom">
+    <span>BHESAJ — Predict. Prevent. Protect. · Goa Healthcare &amp; Pharmacy Network</span>
+    <span>Demonstration platform using Goa pharmacy directory &amp; synthetic inventory feeds.</span>
+  </div>
+</footer>
+{% endblock %}
+
+{% block scripts_extra %}
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/landing.js', v='20261207b') }}" defer></script>
+{% endblock %}

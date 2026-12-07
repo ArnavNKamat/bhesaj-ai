@@ -2,7 +2,7 @@
 
 import math
 
-from flask import Blueprint, abort, g, render_template, request
+from flask import Blueprint, abort, g, jsonify, render_template, request
 
 from database.db import get_db
 from models import medicine as medicine_model
@@ -162,4 +162,59 @@ def index():
         search=search,
         effective_time=overview["effective_time"],
         today=overview["today"],
+    )
+
+
+@bp.route("/api/live")
+@login_required
+def api_live():
+    """Real-time Goa pharmacy open/closed statuses, stock need counts & inquiries."""
+    db = get_db()
+    forced_facility_id = scope_facility_id(g.user)
+    raw_at_hour = request.args.get("at_hour", "").strip()
+    effective_now = None
+    if raw_at_hour:
+        try:
+            effective_now = resolve_effective_time(at_hour=raw_at_hour)
+        except ValueError as exc:
+            abort(400, description=str(exc))
+
+    overview = get_facilities_overview(db, facility_id=None, now=effective_now)
+    all_pharmacies = [r for r in overview["facilities"] if r["is_pharmacy"]]
+    kpis = {
+        "total_pharmacies": len(all_pharmacies),
+        "open_now": sum(1 for p in all_pharmacies if p["is_open"]),
+        "open_24h": sum(1 for p in all_pharmacies if p["is_24_hours"]),
+        "closed_now": sum(1 for p in all_pharmacies if not p["is_open"]),
+        "needing_restock": sum(
+            1
+            for p in all_pharmacies
+            if p["missing_medicines"] or p["low_stock_medicines"]
+        ),
+    }
+    statuses = {
+        str(p["facility_id"]): {
+            "is_open": p["is_open"],
+            "is_24_hours": p["is_24_hours"],
+            "open_status": p["open_status"],
+            "open_status_label": p["open_status_label"],
+            "hours_display": p["hours_display"],
+            "medicines_stocked": p["medicines_stocked"],
+            "missing_count": len(p["missing_medicines"]),
+            "low_count": len(p["low_stock_medicines"]),
+        }
+        for p in all_pharmacies
+    }
+    inquiries = pharmacy_inquiry_model.list_inquiries(
+        db,
+        facility_id=forced_facility_id,
+        user_id=g.user["id"] if forced_facility_id is not None else None,
+        limit=20,
+    )
+    return jsonify(
+        effective_time=overview["effective_time"],
+        today=overview["today"],
+        kpis=kpis,
+        statuses=statuses,
+        inquiries=[dict(row) for row in inquiries],
     )

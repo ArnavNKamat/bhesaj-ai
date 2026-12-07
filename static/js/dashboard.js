@@ -397,9 +397,11 @@
     box.appendChild(wrap);
   }
 
-  function applyDashboardPayload(payload, facId, days) {
+  function applyDashboardPayload(payload, facId, days, silent) {
     setText("dashboard-scope-label", payload.scope_label || "");
-    setText("dashboard-today", payload.today || "");
+    if (!silent) {
+      setText("dashboard-today", payload.today || "");
+    }
 
     if (payload.kpis) {
       setText("stat-facilities", String(payload.kpis.total_facilities || 0));
@@ -436,8 +438,12 @@
         markersDataEl.textContent = JSON.stringify(payload.map_markers);
       }
       if (window.BhesajMap && typeof window.BhesajMap.updateMarkers === "function") {
-        window.BhesajMap.updateMarkers(payload.map_markers, payload.kpis, payload.effective_time);
+        window.BhesajMap.updateMarkers(payload.map_markers, payload.kpis, payload.effective_time, Boolean(silent));
       }
+    }
+
+    if (window.BhesajClock) {
+      setText("dashboard-sync-label", "Synced " + window.BhesajClock.formatTimeHMS(new Date()));
     }
 
     // If a non-default medicine is selected in the consumption dropdown, refresh its series for the new scope.
@@ -447,7 +453,9 @@
     }
   }
 
-  function fetchDashboardUpdate() {
+  function fetchDashboardUpdate(opts) {
+    var options = opts || {};
+    var silent = Boolean(options.silent);
     var facId = facilitySelect ? facilitySelect.value : "";
     var days = daysSelect ? daysSelect.value : (form.dataset.defaultDays || "21");
     var timePreviewEl = document.getElementById("map-time-preview");
@@ -469,8 +477,10 @@
     requestSeq += 1;
     var seq = requestSeq;
 
-    workspaceBody.classList.add("is-loading");
-    workspaceBody.setAttribute("aria-busy", "true");
+    if (!silent) {
+      workspaceBody.classList.add("is-loading");
+      workspaceBody.setAttribute("aria-busy", "true");
+    }
 
     fetch(apiUrl, {
       method: "GET",
@@ -496,17 +506,19 @@
       })
       .then(function (payload) {
         if (!payload || seq !== requestSeq) { return; }
-        applyDashboardPayload(payload, facId, days);
-        window.history.replaceState(null, "", pageUrl);
+        applyDashboardPayload(payload, facId, days, silent);
+        if (!silent) {
+          window.history.replaceState(null, "", pageUrl);
+        }
       })
       .catch(function (err) {
         if (err && err.name === "AbortError") { return; }
-        if (window.BhesajToasts) {
+        if (!silent && window.BhesajToasts) {
           window.BhesajToasts.show((err && err.message) || "Unable to refresh dashboard.", "error");
         }
       })
       .finally(function () {
-        if (seq === requestSeq) {
+        if (!silent && seq === requestSeq) {
           workspaceBody.classList.remove("is-loading");
           workspaceBody.removeAttribute("aria-busy");
         }
@@ -514,10 +526,14 @@
   }
 
   if (facilitySelect) {
-    facilitySelect.addEventListener("change", fetchDashboardUpdate);
+    facilitySelect.addEventListener("change", function () { fetchDashboardUpdate(); });
   }
   if (daysSelect) {
-    daysSelect.addEventListener("change", fetchDashboardUpdate);
+    daysSelect.addEventListener("change", function () { fetchDashboardUpdate(); });
+  }
+  var timePreviewSelect = document.getElementById("map-time-preview");
+  if (timePreviewSelect) {
+    timePreviewSelect.addEventListener("change", function () { fetchDashboardUpdate({ silent: true }); });
   }
 
   form.addEventListener("submit", function (event) {
@@ -535,4 +551,23 @@
       fetchDashboardUpdate();
     });
   }
+
+  // Real-time background refresh every 15s, on tab return, and on hour boundary transitions.
+  window.setInterval(function () {
+    if (document.visibilityState !== "visible") { return; }
+    if (window.BhesajUtils && window.BhesajUtils.isUserEditingForm && window.BhesajUtils.isUserEditingForm()) { return; }
+    var atHour = timePreviewSelect ? timePreviewSelect.value.trim() : "";
+    if (!atHour) {
+      fetchDashboardUpdate({ silent: true });
+    }
+  }, 15000);
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") {
+      fetchDashboardUpdate({ silent: true });
+    }
+  });
+  document.addEventListener("bhesaj:hour-tick", function () {
+    fetchDashboardUpdate({ silent: true });
+  });
 })();

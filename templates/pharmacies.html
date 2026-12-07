@@ -5,7 +5,11 @@
   <div>
     <h1>Goa Pharmacies Directory &amp; Stock Needs</h1>
     <p class="muted">
-      All {{ kpis.total_pharmacies }} registered pharmacies across Goa · live availability at {{ effective_time }} ·
+      All {{ kpis.total_pharmacies }} registered pharmacies across Goa · live availability at
+      <span class="live-clock-pill">
+        <span class="live-pulse-dot" aria-hidden="true"></span>
+        <span id="phm-live-clock" data-live-clock>{{ effective_time }}:00</span>
+      </span> ·
       <a class="link-action" href="{{ url_for('facilities.index', facility_type='pharmacy') }}">Open on Goa Map</a>
     </p>
   </div>
@@ -26,7 +30,7 @@
   <div class="card stat">
     <div class="stat-label">Open now</div>
     <div class="stat-value" id="phm-stat-open">{{ kpis.open_now }}</div>
-    <div class="stat-sub">{{ kpis.open_24h }} Open 24h · {{ kpis.closed_now }} Closed</div>
+    <div class="stat-sub" id="phm-stat-open-sub">{{ kpis.open_24h }} Open 24h · {{ kpis.closed_now }} Closed</div>
   </div>
   <div class="card stat">
     <div class="stat-label">Open 24 hours</div>
@@ -75,7 +79,7 @@
     <div>
       <label for="phm-at-hour">Shift preview</label>
       <select id="phm-at-hour" name="at_hour">
-        <option value="" {% if not selected_at_hour %}selected{% endif %}>Live ({{ effective_time }})</option>
+        <option value="" data-live-option-prefix="Live" {% if not selected_at_hour %}selected{% endif %}>Live ({{ effective_time }})</option>
         <option value="11" {% if selected_at_hour == '11' %}selected{% endif %}>Daytime (11:00)</option>
         <option value="23" {% if selected_at_hour == '23' %}selected{% endif %}>Night (23:00 · 24h only)</option>
       </select>
@@ -114,7 +118,7 @@
   {% if pharmacies %}
   <div class="pharmacy-directory-grid">
     {% for p in pharmacies %}
-    <article class="facility-card">
+    <article class="facility-card" data-pharmacy-card-id="{{ p.facility_id }}">
       {% if p.image_url %}
       <img class="facility-card-photo" src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">
       {% endif %}
@@ -125,7 +129,7 @@
           {% if p.address %}<div class="muted small">{{ p.address }}</div>{% endif %}
         </div>
         <div class="badge-row">
-          <span class="badge {% if p.open_status == 'open_24h' %}badge-ok{% elif p.open_status == 'open' %}badge-info{% else %}badge-neutral{% endif %}">{{ p.open_status_label }}</span>
+          <span class="badge {% if p.open_status == 'open_24h' %}badge-ok{% elif p.open_status == 'open' %}badge-info{% else %}badge-neutral{% endif %}" data-pharmacy-open-badge>{{ p.open_status_label }}</span>
         </div>
       </div>
 
@@ -283,5 +287,5 @@
 {% endblock %}
 
 {% block scripts_extra %}
-<script src="{{ url_for('static', filename='js/pharmacies.js', v='20261206c') }}" defer></script>
+<script src="{{ url_for('static', filename='js/pharmacies.js', v='20261207b') }}" defer></script>
 {% endblock %}

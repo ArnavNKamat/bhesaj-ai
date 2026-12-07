@@ -1,4 +1,4 @@
-"""Login, logout and the home redirect."""
+"""Login and logout routes."""
 
 from flask import (Blueprint, flash, g, redirect, render_template, request, session,
                    url_for)
@@ -11,12 +11,6 @@ from services.security import is_safe_redirect_target
 from services.validation import validate_login
 
 bp = Blueprint("auth", __name__)
-
-
-@bp.route("/")
-def home():
-    """Send visitors to the dashboard (which sends anonymous users on to login)."""
-    return redirect(url_for("dashboard.index"))
 
 
 @bp.route("/login", methods=["GET", "POST"])

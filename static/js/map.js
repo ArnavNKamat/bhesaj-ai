@@ -55,6 +55,22 @@
     return timeSelect ? timeSelect.value.trim() : "";
   }
 
+  var latestOpenStats = null;
+
+  function formatLiveHMS() {
+    if (window.BhesajClock) {
+      return window.BhesajClock.formatTimeHMS(new Date());
+    }
+    var d = new Date();
+    var p = function (n) { return n < 10 ? "0" + n : String(n); };
+    return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+  }
+
+  function renderLiveClockText(modeLabel, timeStr, openCnt, openPharm) {
+    if (!liveClockEl) { return; }
+    liveClockEl.textContent = modeLabel + String(timeStr) + " · " + String(openCnt) + " open (" + String(openPharm) + " pharmacies)";
+  }
+
   function updateKpisAndClock(kpis, effectiveTime) {
     if (!kpis) { return; }
     var elTotal = document.getElementById("fac-stat-total");
@@ -74,11 +90,15 @@
     if (elAttn) { elAttn.textContent = String(kpis.attention_facilities); }
     if (elHealth) { elHealth.textContent = String(kpis.healthy_facilities); }
 
+    var openCnt = typeof kpis.open_now_count === "number" ? kpis.open_now_count : (kpis.open_facilities_count || 0);
+    var openPharm = typeof kpis.open_pharmacies_count === "number" ? kpis.open_pharmacies_count : 0;
+    latestOpenStats = { open: openCnt, pharm: openPharm };
+
     if (liveClockEl && effectiveTime) {
-      var modeLabel = getSelectedAtHour() ? "Preview " : "Live ";
-      var openCnt = typeof kpis.open_now_count === "number" ? kpis.open_now_count : kpis.open_facilities_count;
-      var openPharm = typeof kpis.open_pharmacies_count === "number" ? kpis.open_pharmacies_count : 0;
-      liveClockEl.textContent = modeLabel + String(effectiveTime) + " · " + String(openCnt) + " open (" + String(openPharm) + " pharmacies)";
+      var atHour = getSelectedAtHour();
+      var modeLabel = atHour ? "Preview " : "Live ";
+      var shownTime = atHour ? String(effectiveTime) : formatLiveHMS();
+      renderLiveClockText(modeLabel, shownTime, openCnt, openPharm);
     }
   }
 
@@ -749,7 +769,7 @@
     }
   }
 
-  function plotMarkers(list) {
+  function plotMarkers(list, preserveView) {
     currentMarkers = Array.isArray(list) ? list : [];
     if (markerCountEl) {
       var pharmacyCnt = currentMarkers.filter(function (m) { return Boolean(m.is_pharmacy); }).length;
@@ -778,7 +798,9 @@
     }
 
     redrawMarkerGraphics(currentMarkers);
-    fitToList(currentMarkers);
+    if (!preserveView) {
+      fitToList(currentMarkers);
+    }
     renderDetailsPanel(selectedItem);
   }
 
@@ -803,7 +825,8 @@
     });
   }
 
-  function applyFilters() {
+  function applyFilters(opts) {
+    var silent = Boolean(opts && opts.silent === true);
     var district = districtSelect ? districtSelect.value : "";
     var facType = typeSelect ? typeSelect.value : "";
     var avail = availSelect ? availSelect.value : "";
@@ -826,7 +849,9 @@
     requestSeq += 1;
     var seq = requestSeq;
 
-    mapEl.classList.add("is-loading");
+    if (!silent) {
+      mapEl.classList.add("is-loading");
+    }
 
     fetch(url, {
       method: "GET",
@@ -855,17 +880,17 @@
           });
         }
         updateKpisAndClock(data.kpis, data.effective_time);
-        plotMarkers(markers);
+        plotMarkers(markers, silent);
         loadRequests();
       })
       .catch(function (err) {
         if (err && err.name === "AbortError") { return; }
-        if (seq === requestSeq) {
+        if (!silent && seq === requestSeq) {
           plotMarkers(localFilter(district, query, facType, avail));
         }
       })
       .finally(function () {
-        if (seq === requestSeq) {
+        if (!silent && seq === requestSeq) {
           mapEl.classList.remove("is-loading");
         }
       });
@@ -972,15 +997,39 @@
     });
   }
 
-  // Keep operating hours and queued->ready status synced automatically every 60s in live mode.
+  // Real-time ticking clock (every second) & silent 15s background sync in live mode.
+  if (allMarkers.length) {
+    var initOpen = allMarkers.filter(function (m) { return m.is_open !== false; }).length;
+    var initPharmOpen = allMarkers.filter(function (m) { return Boolean(m.is_pharmacy) && m.is_open !== false; }).length;
+    latestOpenStats = { open: initOpen, pharm: initPharmOpen };
+  }
   window.setInterval(function () {
-    if (!getSelectedAtHour()) {
-      applyFilters();
+    if (!getSelectedAtHour() && latestOpenStats) {
+      renderLiveClockText("Live ", formatLiveHMS(), latestOpenStats.open, latestOpenStats.pharm);
     }
-  }, 60000);
+  }, 1000);
+
+  window.setInterval(function () {
+    if (document.visibilityState !== "visible") { return; }
+    if (window.BhesajUtils && window.BhesajUtils.isUserEditingForm && window.BhesajUtils.isUserEditingForm()) { return; }
+    if (!getSelectedAtHour()) {
+      applyFilters({ silent: true });
+    }
+  }, 15000);
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && !getSelectedAtHour()) {
+      applyFilters({ silent: true });
+    }
+  });
+  document.addEventListener("bhesaj:hour-tick", function () {
+    if (!getSelectedAtHour()) {
+      applyFilters({ silent: true });
+    }
+  });
 
   window.BhesajMap = {
-    updateMarkers: function (markers, kpis, effectiveTime) {
+    updateMarkers: function (markers, kpis, effectiveTime, preserveView) {
       allMarkers = Array.isArray(markers) ? markers : [];
       if (kpis || effectiveTime) {
         updateKpisAndClock(kpis, effectiveTime);
@@ -992,7 +1041,7 @@
       var filtered = (district || facType || avail || query)
         ? localFilter(district, query, facType, avail)
         : allMarkers;
-      plotMarkers(filtered);
+      plotMarkers(filtered, Boolean(preserveView));
       window.setTimeout(function () { map.invalidateSize(); }, 80);
     },
     invalidateSize: function () {

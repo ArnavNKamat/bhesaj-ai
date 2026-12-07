@@ -175,4 +175,67 @@
         if (submitBtn) { submitBtn.disabled = false; }
       });
   });
+
+  // Real-time background refresh (every 15s, on tab return, and on hour change)
+  var atHourSelect = document.getElementById("phm-at-hour");
+  function syncLivePharmacies() {
+    var atHour = atHourSelect ? atHourSelect.value.trim() : "";
+    var url = "/pharmacies/api/live" + (atHour ? "?at_hour=" + encodeURIComponent(atHour) : "");
+    fetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { "X-Requested-With": "fetch" }
+    })
+      .then(function (r) {
+        if (!r.ok) { return null; }
+        var ct = (r.headers.get("content-type") || "").toLowerCase();
+        return ct.indexOf("application/json") !== -1 ? r.json() : null;
+      })
+      .then(function (data) {
+        if (!data || !data.kpis) { return; }
+        var k = data.kpis;
+        var elTotal = document.getElementById("phm-stat-total");
+        var elOpen = document.getElementById("phm-stat-open");
+        var elOpenSub = document.getElementById("phm-stat-open-sub");
+        var el24h = document.getElementById("phm-stat-24h");
+        var elNeeds = document.getElementById("phm-stat-needs");
+        if (elTotal) { elTotal.textContent = String(k.total_pharmacies); }
+        if (elOpen) { elOpen.textContent = String(k.open_now); }
+        if (elOpenSub) { elOpenSub.textContent = String(k.open_24h) + " Open 24h · " + String(k.closed_now) + " Closed"; }
+        if (el24h) { el24h.textContent = String(k.open_24h); }
+        if (elNeeds) { elNeeds.textContent = String(k.needing_restock); }
+
+        var statuses = data.statuses || {};
+        document.querySelectorAll("[data-pharmacy-card-id]").forEach(function (card) {
+          var id = card.getAttribute("data-pharmacy-card-id");
+          var st = statuses[id];
+          if (!st) { return; }
+          var badge = card.querySelector("[data-pharmacy-open-badge]");
+          if (badge) {
+            badge.className = "badge " + (st.open_status === "open_24h" ? "badge-ok" : (st.open_status === "open" ? "badge-info" : "badge-neutral"));
+            badge.textContent = String(st.open_status_label || "");
+          }
+        });
+      })
+      .catch(function () {});
+  }
+
+  window.setInterval(function () {
+    if (document.visibilityState !== "visible") { return; }
+    if (window.BhesajUtils && window.BhesajUtils.isUserEditingForm && window.BhesajUtils.isUserEditingForm()) { return; }
+    if (!atHourSelect || !atHourSelect.value.trim()) {
+      syncLivePharmacies();
+    }
+  }, 15000);
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && (!atHourSelect || !atHourSelect.value.trim())) {
+      syncLivePharmacies();
+    }
+  });
+  document.addEventListener("bhesaj:hour-tick", function () {
+    if (!atHourSelect || !atHourSelect.value.trim()) {
+      syncLivePharmacies();
+    }
+  });
 })();

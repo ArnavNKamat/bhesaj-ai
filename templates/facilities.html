@@ -88,7 +88,7 @@
     <div>
       <label for="map-time-preview">Real-time / Shift preview</label>
       <select id="map-time-preview">
-        <option value="" {% if not selected_at_hour %}selected{% endif %}>Live time ({{ effective_time }})</option>
+        <option value="" data-live-option-prefix="Live time" {% if not selected_at_hour %}selected{% endif %}>Live time ({{ effective_time }})</option>
         <option value="11" {% if selected_at_hour == '11' %}selected{% endif %}>Daytime (11:00)</option>
         <option value="19" {% if selected_at_hour == '19' %}selected{% endif %}>Evening (19:00)</option>
         <option value="23" {% if selected_at_hour == '23' %}selected{% endif %}>Night (23:00 · 24h only)</option>
@@ -272,5 +272,5 @@
 
 {% block scripts_extra %}
 <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/map.js', v='20261206c') }}" defer></script>
+<script src="{{ url_for('static', filename='js/map.js', v='20261207b') }}" defer></script>
 {% endblock %}

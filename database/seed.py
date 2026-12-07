@@ -343,6 +343,7 @@ USERS = [
 ]
 
 TABLES_IN_DELETE_ORDER = [
+    "email_outbox", "manager_requests", "admin_messages",
     "pharmacy_inquiries", "medicine_requests", "user_preferences", "inventory_transactions",
     "alerts", "procurement", "transfers", "deliveries", "consumption", "inventory_batches",
     "users", "medicines", "facilities",

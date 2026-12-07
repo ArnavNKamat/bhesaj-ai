@@ -78,9 +78,79 @@ document.documentElement.classList.add("js-enabled");
     });
   }
 
+  function isUserEditingForm() {
+    var active = document.activeElement;
+    if (!active) { return false; }
+    if (!active.matches("input, textarea, select")) { return false; }
+    if (active.matches("select")) { return false; }
+    return Boolean(active.value && active.value.length > 0);
+  }
+
   window.BhesajUtils = {
     getCsrfToken: getCsrfToken,
-    fetchJson: fetchJson
+    fetchJson: fetchJson,
+    isUserEditingForm: isUserEditingForm
+  };
+
+  // ---- Global Real-Time Clock & Hour/Minute Tick Dispatcher -----------------
+  function pad2(num) {
+    return num < 10 ? "0" + num : String(num);
+  }
+  function formatTimeHMS(d) {
+    return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+  }
+  function formatTimeHM(d) {
+    return pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  }
+  function formatDateISO(d) {
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  }
+
+  var lastMinuteKey = null;
+  var lastHourKey = null;
+
+  function updateClockNodes(now) {
+    var d = now || new Date();
+    var hms = formatTimeHMS(d);
+    var hm = formatTimeHM(d);
+    var isoDate = formatDateISO(d);
+
+    document.querySelectorAll("[data-live-clock]").forEach(function (el) {
+      el.textContent = hms;
+    });
+    document.querySelectorAll("[data-live-time-hm]").forEach(function (el) {
+      el.textContent = hm;
+    });
+    document.querySelectorAll("[data-live-date]").forEach(function (el) {
+      el.textContent = isoDate;
+    });
+    document.querySelectorAll("[data-live-option-prefix]").forEach(function (opt) {
+      var prefix = opt.getAttribute("data-live-option-prefix") || "Live";
+      opt.textContent = prefix + " (" + hm + ")";
+    });
+
+    var minuteKey = isoDate + " " + hm;
+    var hourKey = isoDate + " " + pad2(d.getHours());
+    if (lastMinuteKey !== null && lastMinuteKey !== minuteKey) {
+      document.dispatchEvent(new CustomEvent("bhesaj:minute-tick", { detail: { time: hm, date: isoDate } }));
+    }
+    if (lastHourKey !== null && lastHourKey !== hourKey) {
+      document.dispatchEvent(new CustomEvent("bhesaj:hour-tick", { detail: { hour: d.getHours(), time: hm, date: isoDate } }));
+    }
+    lastMinuteKey = minuteKey;
+    lastHourKey = hourKey;
+  }
+
+  updateClockNodes(new Date());
+  window.setInterval(function () {
+    updateClockNodes(new Date());
+  }, 1000);
+
+  window.BhesajClock = {
+    formatTimeHMS: formatTimeHMS,
+    formatTimeHM: formatTimeHM,
+    formatDateISO: formatDateISO,
+    updateClockNodes: updateClockNodes
   };
 
   // ---- Theme ("system") Live Media Query Sync for Charts ----------------------

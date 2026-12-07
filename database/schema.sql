@@ -276,3 +276,66 @@ CREATE TABLE IF NOT EXISTS pharmacy_inquiries (
     created_at      TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_pharmacy_inquiries_facility ON pharmacy_inquiries(facility_id, id DESC);
+
+-- 14. Public messages sent to Administrator email ---------------------------
+CREATE TABLE IF NOT EXISTS admin_messages (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    sender_name     TEXT NOT NULL CHECK (length(sender_name) BETWEEN 2 AND 100),
+    sender_email    TEXT NOT NULL CHECK (length(sender_email) BETWEEN 3 AND 120),
+    sender_phone    TEXT CHECK (sender_phone IS NULL OR length(sender_phone) <= 40),
+    subject         TEXT NOT NULL CHECK (length(subject) BETWEEN 2 AND 160),
+    message         TEXT NOT NULL CHECK (length(message) BETWEEN 2 AND 1500),
+    recipient_email TEXT NOT NULL,
+    email_status    TEXT NOT NULL DEFAULT 'logged_local'
+                      CHECK (email_status IN ('sent', 'logged_local', 'failed')),
+    is_resolved     INTEGER NOT NULL DEFAULT 0 CHECK (is_resolved IN (0, 1)),
+    created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 15. Public Manager Access Applications & New Unlisted Pharmacy Requests ---
+CREATE TABLE IF NOT EXISTS manager_requests (
+    id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+    applicant_name        TEXT NOT NULL CHECK (length(applicant_name) BETWEEN 2 AND 100),
+    desired_username      TEXT NOT NULL CHECK (length(desired_username) BETWEEN 3 AND 50),
+    applicant_email       TEXT NOT NULL CHECK (length(applicant_email) BETWEEN 3 AND 120),
+    applicant_phone       TEXT CHECK (applicant_phone IS NULL OR length(applicant_phone) <= 40),
+    request_type          TEXT NOT NULL CHECK (request_type IN ('existing_location', 'new_pharmacy')),
+    facility_id           INTEGER REFERENCES facilities(id) ON DELETE RESTRICT,
+    proposed_name         TEXT,
+    proposed_facility_type TEXT,
+    proposed_district     TEXT,
+    proposed_town         TEXT,
+    proposed_address      TEXT,
+    proposed_phone        TEXT,
+    proposed_email        TEXT,
+    proposed_is_24_hours  INTEGER NOT NULL DEFAULT 0 CHECK (proposed_is_24_hours IN (0, 1)),
+    proposed_open_hour    INTEGER NOT NULL DEFAULT 8 CHECK (proposed_open_hour BETWEEN 0 AND 23),
+    proposed_close_hour   INTEGER NOT NULL DEFAULT 20 CHECK (proposed_close_hour BETWEEN 0 AND 24),
+    proposed_latitude     REAL,
+    proposed_longitude    REAL,
+    license_number        TEXT,
+    notes                 TEXT,
+    status                TEXT NOT NULL DEFAULT 'pending'
+                            CHECK (status IN ('pending', 'approved', 'rejected')),
+    reviewed_by           INTEGER REFERENCES users(id) ON DELETE RESTRICT,
+    reviewed_at           TEXT,
+    admin_notes           TEXT,
+    created_facility_id   INTEGER REFERENCES facilities(id) ON DELETE RESTRICT,
+    created_user_id       INTEGER REFERENCES users(id) ON DELETE RESTRICT,
+    created_at            TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_manager_requests_status ON manager_requests(status, id DESC);
+
+-- 16. Outgoing transactional email audit log --------------------------------
+CREATE TABLE IF NOT EXISTS email_outbox (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    recipient_email TEXT NOT NULL,
+    subject         TEXT NOT NULL,
+    body            TEXT NOT NULL,
+    delivery_status TEXT NOT NULL CHECK (delivery_status IN ('sent', 'logged_local', 'failed')),
+    error_detail    TEXT,
+    related_type    TEXT,
+    related_id      INTEGER,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_email_outbox_created ON email_outbox(id DESC);

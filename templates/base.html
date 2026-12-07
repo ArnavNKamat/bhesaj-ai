@@ -5,13 +5,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  {% if g.user %}
   <meta name="csrf-token" content="{{ csrf_token() }}">
+  {% if g.user %}
   <meta name="user-toasts" content="{{ '1' if user_prefs.notify_in_app_toasts else '0' }}">
   {% endif %}
   <title>{% block title %}BHESAJ{% endblock %} · BHESAJ</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='brand/favicon.svg') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261206c') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261207b') }}">
   {% block head_extra %}{% endblock %}
 </head>
 <body class="{% if g.user %}app-body{% else %}guest-body{% endif %}">
@@ -278,8 +278,25 @@
           </svg>
           <span class="nav-label">Medicine catalogue</span>
         </a>
+        <a href="{{ url_for('admin.requests_inbox') }}"
+           title="Requests &amp; Inbox"
+           class="{% if request.endpoint == 'admin.requests_inbox' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+            <polyline points="22,6 12,13 2,6"></polyline>
+          </svg>
+          <span class="nav-label">Requests &amp; Inbox</span>
+        </a>
         {% endif %}
       </nav>
+
+      <div class="sidebar-live-clock" id="sidebar-live-clock">
+        <span class="live-pulse-dot" aria-hidden="true"></span>
+        <span class="sidebar-clock-text">
+          <strong data-live-clock>--:--:--</strong>
+          <small data-live-date>Goa Network</small>
+        </span>
+      </div>
 
       <div class="sidebar-user">
         <div class="sidebar-user-meta">
@@ -345,12 +362,15 @@
           </div>
         </div>
       </div>
-      <button type="button" id="bhesaj-ai-close" class="icon-btn" aria-label="Close AI Assistant">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
+      <div class="header-actions">
+        <button type="button" id="bhesaj-ai-clear" class="btn btn-light btn-sm" aria-label="Clear chat history">Clear</button>
+        <button type="button" id="bhesaj-ai-close" class="icon-btn" aria-label="Close AI Assistant">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
     </div>
 
     <div class="ai-drawer-body">
@@ -361,7 +381,7 @@
 
       <div class="ai-thread" id="ai-thread" role="log" aria-live="polite">
         <div class="ai-msg ai-msg-assistant">
-          <p class="ai-msg-text">Ask about stockout risks, expiring batches, demand forecasts, incoming deliveries, or redistribution matches within your permitted Goa network scope. Read-only intelligence grounded in live database analytics.</p>
+          <p class="ai-msg-text">Ask any question about BHESAJ—Goa pharmacies open now or 24h at night, store phone numbers and stock, health centres, FEFO expiry, WMA demand forecasts, night-queued requests, manager onboarding, or how to use any feature.</p>
         </div>
       </div>
     </div>
@@ -373,7 +393,7 @@
              type="text"
              maxlength="500"
              autocomplete="off"
-             placeholder="Ask about stockouts, expiry, forecasts..."
+             placeholder="Ask anything about pharmacies, stock, alerts, or the site..."
              required>
       <button type="submit" id="ai-send-btn" class="btn btn-primary btn-sm">Ask</button>
     </form>
@@ -383,9 +403,9 @@
 {% else %}
   {% block guest %}{% endblock %}
 {% endif %}
-<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/assistant.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/app.js', v='20261207b') }}" defer></script>
+<script src="{{ url_for('static', filename='js/charts.js', v='20261207b') }}" defer></script>
+<script src="{{ url_for('static', filename='js/assistant.js', v='20261207c') }}" defer></script>
 {% block scripts_extra %}{% endblock %}
 </body>
 </html>

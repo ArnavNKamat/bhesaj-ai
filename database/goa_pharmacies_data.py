@@ -6,14 +6,22 @@ listings) with street addresses, phone numbers, contact emails, operating hours,
 storefront images, and realistic per-pharmacy missing and low-stock medicines.
 """
 
-_IMG_MODERN = "/static/img/pharmacies/pharmacy-modern-24h.jpg"
-_IMG_HERITAGE = "/static/img/pharmacies/pharmacy-heritage-panaji.jpg"
-_IMG_CHAIN = "/static/img/pharmacies/pharmacy-chain-bright.jpg"
-_IMG_COASTAL = "/static/img/pharmacies/pharmacy-coastal-goa.jpg"
-_IMG_HOSPITAL = "/static/img/pharmacies/pharmacy-hospital-margao.jpg"
-_IMG_MAPUSA = "/static/img/pharmacies/pharmacy-market-mapusa.jpg"
-_IMG_PONDA = "/static/img/pharmacies/pharmacy-town-ponda.jpg"
-_IMG_VASCO = "/static/img/pharmacies/pharmacy-port-vasco.jpg"
+import json
+from pathlib import Path
+import re
+
+_ROOT_DIR = Path(__file__).resolve().parent.parent
+_REAL_MANIFEST_PATH = _ROOT_DIR / "static" / "img" / "pharmacies" / "real" / "manifest.json"
+_REAL_IMG_DIR = _ROOT_DIR / "static" / "img" / "pharmacies" / "real"
+
+_IMG_MODERN = "/static/img/pharmacies/real/medplus-bengaluru-2026-jpg.jpg"
+_IMG_HERITAGE = "/static/img/pharmacies/real/medical-store-in-paliem-north-goa-march-2018-jpg.jpg"
+_IMG_CHAIN = "/static/img/pharmacies/real/apollo-pharmacy-udaynagar-nagpur-jpg.jpg"
+_IMG_COASTAL = "/static/img/pharmacies/real/medical-store-in-goa-india-with-signboard-in-66de06c8.jpg"
+_IMG_HOSPITAL = "/static/img/pharmacies/real/hospital-pharmacy-jpg.jpg"
+_IMG_MAPUSA = "/static/img/pharmacies/real/india-varanasi-pharmacy-0830-jpg.jpg"
+_IMG_PONDA = "/static/img/pharmacies/real/pharmacy-gangtok-india-8083933798-jpg.jpg"
+_IMG_VASCO = "/static/img/pharmacies/real/medplus-store-jpg.jpg"
 
 
 def _slug_email(code):
@@ -160,6 +168,77 @@ _RAW_PHARMACIES = [
 ]
 
 
+def _load_real_photo_pools():
+    if not _REAL_MANIFEST_PATH.exists():
+        return {}
+    try:
+        data = json.loads(_REAL_MANIFEST_PATH.read_text(encoding="utf-8"))
+        cats = data.get("categories") or {}
+        cleaned = {}
+        for k, paths in cats.items():
+            valid = [
+                p for p in (paths or [])
+                if (_ROOT_DIR / p.lstrip("/")).is_file()
+            ]
+            if valid:
+                cleaned[k] = valid
+        return cleaned
+    except Exception:
+        return {}
+
+
+_REAL_POOLS = _load_real_photo_pools()
+_ALL_GENERAL_REAL = (
+    _REAL_POOLS.get("goa", [])
+    + _REAL_POOLS.get("chain", [])
+    + _REAL_POOLS.get("street", [])
+    + _REAL_POOLS.get("hospital", [])
+)
+_REAL_COUNTERS = {"apollo": 0, "hospital": 0, "chain": 0, "goa": 0, "street": 0, "general": 0}
+
+
+def _pick_real_image(code, name, is_24h, fallback_img):
+    # Prefer per-store Google Places photo if synced locally
+    code_slug = re.sub(r"[^a-z0-9]+", "-", code.lower()).strip("-")
+    google_file = _REAL_IMG_DIR / f"google_{code_slug}.jpg"
+    if google_file.is_file():
+        return f"/static/img/pharmacies/real/{google_file.name}"
+
+    if not _REAL_POOLS:
+        return fallback_img
+
+    lname = name.lower()
+    if "apollo" in lname and _REAL_POOLS.get("apollo"):
+        pool_key = "apollo"
+        pool = _REAL_POOLS["apollo"]
+    elif (
+        any(w in lname for w in ("hospital", "gmc", "hospicio", "manipal", "gapl", "salgaocar"))
+        and _REAL_POOLS.get("hospital")
+    ):
+        pool_key = "hospital"
+        pool = _REAL_POOLS["hospital"] + _REAL_POOLS.get("chain", [])[:3]
+    elif (
+        any(w in lname for w in ("wellness", "medplus", "medlife", "jan aushadhi", "modern"))
+        or is_24h
+    ) and _REAL_POOLS.get("chain"):
+        pool_key = "chain"
+        pool = _REAL_POOLS["chain"] + _REAL_POOLS.get("goa", [])[:4]
+    elif any(
+        w in lname for w in ("farmacia", "drogaria", "hindu pharmacy", "camilo", "rebello", "fernandes", "st. anthony")
+    ) and _REAL_POOLS.get("goa"):
+        pool_key = "goa"
+        pool = _REAL_POOLS["goa"]
+    elif _ALL_GENERAL_REAL:
+        pool_key = "general"
+        pool = _ALL_GENERAL_REAL
+    else:
+        return fallback_img
+
+    idx = _REAL_COUNTERS[pool_key] % len(pool)
+    _REAL_COUNTERS[pool_key] += 1
+    return pool[idx]
+
+
 GOA_PHARMACIES = [
     (
         code,
@@ -175,7 +254,7 @@ GOA_PHARMACIES = [
         address,
         phone,
         email or _slug_email(code),
-        img,
+        _pick_real_image(code, name, is_24h, img),
     )
     for (
         code, name, district, town, lat, lon, is_24h, open_hr, close_hr, address, phone, email, img

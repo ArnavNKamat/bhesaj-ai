@@ -12,11 +12,14 @@
   var form = document.getElementById("ai-form");
   var input = document.getElementById("ai-input");
   var sendBtn = document.getElementById("ai-send-btn");
+  var clearBtn = document.getElementById("bhesaj-ai-clear");
   var scopeBadge = document.getElementById("ai-scope-badge");
   var modeBadge = document.getElementById("ai-mode-badge");
 
   if (!panel || !form || !input || !thread) { return; }
 
+  var initialWelcomeHtml = thread.innerHTML;
+  var conversationHistory = [];
   var suggestionsLoaded = false;
   var askController = null;
   var suggestionsController = null;
@@ -233,7 +236,10 @@
     if (sendBtn) { sendBtn.disabled = true; }
 
     var loadingBubble = appendLoadingBubble();
-    var payload = { question: question };
+    var payload = {
+      question: question,
+      history: conversationHistory.slice(-6)
+    };
     var facId = getSelectedFacilityId();
     if (facId !== null) {
       payload.facility_id = facId;
@@ -252,6 +258,13 @@
       .then(parseJsonResponse)
       .then(function (data) {
         if (loadingBubble.parentNode) { loadingBubble.parentNode.removeChild(loadingBubble); }
+        conversationHistory.push({ role: "user", content: question });
+        if (data && data.answer) {
+          conversationHistory.push({ role: "assistant", content: String(data.answer) });
+        }
+        if (conversationHistory.length > 10) {
+          conversationHistory = conversationHistory.slice(-10);
+        }
         appendAssistantResponse(data);
       })
       .catch(function (err) {
@@ -311,6 +324,13 @@
     }
   });
 
+  if (clearBtn) {
+    clearBtn.addEventListener("click", function () {
+      conversationHistory = [];
+      thread.innerHTML = initialWelcomeHtml;
+      input.focus();
+    });
+  }
   if (closeBtn) {
     closeBtn.addEventListener("click", closeDrawer);
   }

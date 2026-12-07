@@ -74,5 +74,16 @@ def api_ask():
     except AssistantBadRequestError as exc:
         return jsonify(error=str(exc)), 400
 
-    result = answer_question(db, g.user, question, facility_id=scoped_fac_id)
+    raw_history = payload.get("history") if isinstance(payload, dict) else None
+    history = []
+    if isinstance(raw_history, list):
+        for item in raw_history[-8:]:
+            if not isinstance(item, dict):
+                continue
+            role = "assistant" if str(item.get("role")) == "assistant" else "user"
+            content = str(item.get("content") or "").strip()[:400]
+            if content:
+                history.append({"role": role, "content": content})
+
+    result = answer_question(db, g.user, question, facility_id=scoped_fac_id, history=history)
     return jsonify(result), 200

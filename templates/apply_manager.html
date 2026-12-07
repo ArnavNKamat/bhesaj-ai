@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Become a Location Manager{% endblock %}
+{% block guest %}
+<header class="pub-header">
+  <div class="pub-container pub-header-inner">
+    <a class="pub-brand" href="{{ url_for('public.home') }}" aria-label="BHESAJ Home">
+      <img src="{{ url_for('static', filename='brand/bhesaj-logo-dark.svg') }}"
+           alt="BHESAJ — Predict. Prevent. Protect."
+           width="186"
+           height="40">
+    </a>
+
+    <button type="button"
+            id="pub-nav-toggle"
+            class="pub-nav-toggle"
+            aria-label="Toggle navigation menu"
+            aria-controls="pub-nav-menu"
+            aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <line x1="3" y1="6" x2="21" y2="6"></line>
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="3" y1="18" x2="21" y2="18"></line>
+      </svg>
+    </button>
+
+    <div class="pub-nav-drawer" id="pub-nav-menu">
+      <nav class="pub-nav-links" aria-label="Onboarding navigation">
+        <a href="{{ url_for('public.home') }}">Public Goa Map</a>
+        <a href="{{ url_for('public.home') }}#find-medicine">Find Medicine</a>
+        <a href="{{ url_for('public.home') }}#contact-admin">Contact Admin</a>
+      </nav>
+      <div class="pub-header-actions">
+        <a class="btn btn-primary btn-sm" href="{{ url_for('auth.login') }}">Staff Sign In</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="pub-hero pub-hero-compact">
+  <div class="pub-container">
+    <span class="pub-eyebrow pub-eyebrow-light">Location Onboarding &amp; Access</span>
+    <h1>Request Manager Access or Register an Unlisted Pharmacy</h1>
+    <p class="pub-hero-sub">
+      Apply to manage stock and requests for an existing Goa pharmacy or health centre—or register your unlisted pharmacy onto the BHESAJ network. Applications are reviewed by the Administrator before credentials are emailed.
+    </p>
+  </div>
+</section>
+
+<main class="pub-band">
+  <div class="pub-container">
+    <div class="apply-wrap">
+      {% include "_flash.html" %}
+
+      {% if submitted_request %}
+      <section class="pub-surface-card" aria-live="polite">
+        <span class="badge badge-ok">Application #{{ submitted_request.id }} Submitted</span>
+        <h2 class="apply-success-title">Manager Access Request Received</h2>
+        <p>
+          Thank you, <strong>{{ submitted_request.applicant_name }}</strong>. Your detailed application for
+          {% if submitted_request.request_type == 'new_pharmacy' %}
+            adding new location <strong>{{ submitted_request.proposed_name }}</strong> ({{ submitted_request.proposed_town }}, {{ submitted_request.proposed_district }})
+          {% else %}
+            <strong>{{ submitted_request.facility_name }}</strong>
+          {% endif %}
+          has been sent to the BHESAJ Administrator.
+        </p>
+        <p class="muted">
+          Once confirmed, the Administrator will add your manager account and notify you at
+          <strong>{{ submitted_request.applicant_email }}</strong> with your sign-in username and temporary password.
+        </p>
+        <div class="form-actions">
+          <a class="btn btn-primary" href="{{ url_for('public.home') }}">Return to Public Goa Portal</a>
+          <a class="btn btn-light" href="{{ url_for('auth.login') }}">Go to Staff Sign In</a>
+        </div>
+      </section>
+      {% else %}
+      <section class="pub-surface-card">
+        <form method="post" action="{{ url_for('public.apply_manager') }}" id="apply-manager-form" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <fieldset class="apply-mode-group">
+            <legend>1. Choose Location Type</legend>
+            <div class="apply-mode-cards">
+              <label class="apply-mode-card{% if form.get('request_type', 'existing_location') != 'new_pharmacy' %} is-selected{% endif %}">
+                <input type="radio"
+                       name="request_type"
+                       value="existing_location"
+                       {% if form.get('request_type', 'existing_location') != 'new_pharmacy' %}checked{% endif %}>
+                <div>
+                  <strong>Existing Listed Pharmacy or Centre</strong>
+                  <span class="muted small">Claim manager access for one of {{ pharmacies|length + centres|length }} listed Goa locations.</span>
+                </div>
+              </label>
+
+              <label class="apply-mode-card{% if form.get('request_type') == 'new_pharmacy' %} is-selected{% endif %}">
+                <input type="radio"
+                       name="request_type"
+                       value="new_pharmacy"
+                       {% if form.get('request_type') == 'new_pharmacy' %}checked{% endif %}>
+                <div>
+                  <strong>Unlisted Pharmacy — Add to BHESAJ</strong>
+                  <span class="muted small">Register a new pharmacy with address, hours, and store contact details.</span>
+                </div>
+              </label>
+            </div>
+            {{ field_error(errors, 'request_type') }}
+          </fieldset>
+
+          <div id="existing-location-fields" {% if form.get('request_type') == 'new_pharmacy' %}hidden{% endif %}>
+            <label for="apply-facility-id">Select existing Goa Pharmacy or Health Centre</label>
+            <select id="apply-facility-id" name="facility_id">
+              <option value="">Choose a listed location...</option>
+              <optgroup label="Goa Pharmacies ({{ pharmacies|length }})">
+                {% for f in pharmacies %}
+                <option value="{{ f.id }}" {% if form.get('facility_id') == f.id|string %}selected{% endif %}>{{ f.name }} — {{ f.town or f.district }}</option>
+                {% endfor %}
+              </optgroup>
+              <optgroup label="Health Centres &amp; Hospitals ({{ centres|length }})">
+                {% for f in centres %}
+                <option value="{{ f.id }}" {% if form.get('facility_id') == f.id|string %}selected{% endif %}>{{ f.name }} — {{ f.town or f.district }}</option>
+                {% endfor %}
+              </optgroup>
+            </select>
+            {{ field_error(errors, 'facility_id') }}
+          </div>
+
+          <div id="new-pharmacy-fields" {% if form.get('request_type') != 'new_pharmacy' %}hidden{% endif %}>
+            <h2 class="apply-section-title">2. New Unlisted Pharmacy / Facility Details</h2>
+            <div class="filter-grid">
+              <div>
+                <label for="proposed_name">Pharmacy / facility name</label>
+                <input id="proposed_name" name="proposed_name" type="text" maxlength="120"
+                       value="{{ form.get('proposed_name', '') }}" placeholder="e.g. Anjuna Wellness Chemist">
+                {{ field_error(errors, 'proposed_name') }}
+              </div>
+              <div>
+                <label for="proposed_facility_type">Location type</label>
+                <select id="proposed_facility_type" name="proposed_facility_type">
+                  {% for val, label in facility_types.items() %}
+                  <option value="{{ val }}" {% if form.get('proposed_facility_type', 'pharmacy') == val %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                {{ field_error(errors, 'proposed_facility_type') }}
+              </div>
+            </div>
+
+            <div class="filter-grid">
+              <div>
+                <label for="proposed_district">Goa District</label>
+                <select id="proposed_district" name="proposed_district">
+                  <option value="North Goa" {% if form.get('proposed_district', 'North Goa') == 'North Goa' %}selected{% endif %}>North Goa</option>
+                  <option value="South Goa" {% if form.get('proposed_district') == 'South Goa' %}selected{% endif %}>South Goa</option>
+                </select>
+                {{ field_error(errors, 'proposed_district') }}
+              </div>
+              <div>
+                <label for="proposed_town">Town / village</label>
+                <input id="proposed_town" name="proposed_town" type="text" maxlength="80"
+                       value="{{ form.get('proposed_town', '') }}" placeholder="e.g. Anjuna, Panaji, Margao">
+                {{ field_error(errors, 'proposed_town') }}
+              </div>
+            </div>
+
+            <label for="proposed_address">Full street address</label>
+            <input id="proposed_address" name="proposed_address" type="text" maxlength="240"
+                   value="{{ form.get('proposed_address', '') }}" placeholder="Shop number, building, landmark, PIN code">
+            {{ field_error(errors, 'proposed_address') }}
+
+            <div class="filter-grid">
+              <div>
+                <label for="proposed_phone">Store phone number</label>
+                <input id="proposed_phone" name="proposed_phone" type="text" maxlength="40"
+                       value="{{ form.get('proposed_phone', '') }}" placeholder="+91 832 ...">
+                {{ field_error(errors, 'proposed_phone') }}
+              </div>
+              <div>
+                <label for="proposed_email">Store contact email</label>
+                <input id="proposed_email" name="proposed_email" type="email" maxlength="120"
+                       value="{{ form.get('proposed_email', '') }}" placeholder="store@pharmacy.in">
+                {{ field_error(errors, 'proposed_email') }}
+              </div>
+            </div>
+
+            <label class="toggle-row" for="proposed_is_24_hours">
+              <span>Open 24 hours (stays open at night)</span>
+              <input id="proposed_is_24_hours" name="proposed_is_24_hours" type="checkbox" value="1"
+                     {% if form.get('proposed_is_24_hours') %}checked{% endif %}>
+            </label>
+
+            <div class="filter-grid" id="proposed-hours-row" {% if form.get('proposed_is_24_hours') %}hidden{% endif %}>
+              <div>
+                <label for="proposed_open_hour">Opening hour (0–23)</label>
+                <input id="proposed_open_hour" name="proposed_open_hour" type="number" min="0" max="23"
+                       value="{{ form.get('proposed_open_hour', '8') }}">
+                {{ field_error(errors, 'proposed_open_hour') }}
+              </div>
+              <div>
+                <label for="proposed_close_hour">Closing hour (1–24)</label>
+                <input id="proposed_close_hour" name="proposed_close_hour" type="number" min="1" max="24"
+                       value="{{ form.get('proposed_close_hour', '21') }}">
+                {{ field_error(errors, 'proposed_close_hour') }}
+              </div>
+            </div>
+
+            <div class="filter-grid">
+              <div>
+                <label for="proposed_latitude">GPS Latitude <span class="muted small">(optional)</span></label>
+                <input id="proposed_latitude" name="proposed_latitude" type="text"
+                       value="{{ form.get('proposed_latitude', '') }}" placeholder="e.g. 15.5735">
+                {{ field_error(errors, 'proposed_latitude') }}
+              </div>
+              <div>
+                <label for="proposed_longitude">GPS Longitude <span class="muted small">(optional)</span></label>
+                <input id="proposed_longitude" name="proposed_longitude" type="text"
+                       value="{{ form.get('proposed_longitude', '') }}" placeholder="e.g. 73.7435">
+              </div>
+            </div>
+          </div>
+
+          <hr class="section-divider">
+          <h2 class="apply-section-title">3. Applicant &amp; Requested Login Details</h2>
+
+          <div class="filter-grid">
+            <div>
+              <label for="applicant_name">Your full name</label>
+              <input id="applicant_name" name="applicant_name" type="text" maxlength="100"
+                     value="{{ form.get('applicant_name', '') }}" required>
+              {{ field_error(errors, 'applicant_name') }}
+            </div>
+            <div>
+              <label for="desired_username">Preferred sign-in username</label>
+              <input id="desired_username" name="desired_username" type="text" maxlength="50"
+                     value="{{ form.get('desired_username', '') }}" placeholder="e.g. mgr.anjuna" required>
+              {{ field_error(errors, 'desired_username') }}
+            </div>
+          </div>
+
+          <div class="filter-grid">
+            <div>
+              <label for="applicant_email">Email address (to receive login credentials)</label>
+              <input id="applicant_email" name="applicant_email" type="email" maxlength="120"
+                     value="{{ form.get('applicant_email', '') }}" required>
+              {{ field_error(errors, 'applicant_email') }}
+            </div>
+            <div>
+              <label for="applicant_phone">Mobile / telephone <span class="muted small">(optional)</span></label>
+              <input id="applicant_phone" name="applicant_phone" type="text" maxlength="40"
+                     value="{{ form.get('applicant_phone', '') }}">
+            </div>
+          </div>
+
+          <div class="filter-grid">
+            <div>
+              <label for="license_number">Pharmacy / FDA Registration No. <span class="muted small">(optional)</span></label>
+              <input id="license_number" name="license_number" type="text" maxlength="80"
+                     value="{{ form.get('license_number', '') }}" placeholder="e.g. GA-FDA-2026-...">
+            </div>
+            <div>
+              <label for="apply-notes">Role / verification notes <span class="muted small">(optional)</span></label>
+              <input id="apply-notes" name="notes" type="text" maxlength="800"
+                     value="{{ form.get('notes', '') }}" placeholder="e.g. Chief pharmacist / owner">
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Submit Application to Admin</button>
+            <a class="btn btn-light" href="{{ url_for('auth.login') }}">Cancel &amp; Return to Login</a>
+          </div>
+        </form>
+      </section>
+      {% endif %}
+    </div>
+  </div>
+</main>
+
+<footer class="pub-footer-wrap">
+  <div class="pub-container pub-footer-bottom">
+    <span>BHESAJ — Predict. Prevent. Protect. · Goa Healthcare &amp; Pharmacy Network</span>
+    <span><a href="{{ url_for('public.home') }}">Public Portal</a> · <a href="{{ url_for('auth.login') }}">Staff Sign In</a></span>
+  </div>
+</footer>
+{% endblock %}
+
+{% block scripts_extra %}
+<script src="{{ url_for('static', filename='js/apply_manager.js', v='20261207a') }}" defer></script>
+{% endblock %}

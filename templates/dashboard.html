@@ -12,7 +12,12 @@
       <h1>Welcome, {{ g.user['full_name'] }}</h1>
       <p class="muted">
         <span id="dashboard-scope-label">{{ data.scope_label }}</span> ·
-        <span id="dashboard-today">{{ data.today }}</span> ·
+        <span id="dashboard-today" data-live-date>{{ data.today }}</span> ·
+        <span class="live-clock-pill" id="dashboard-live-pill">
+          <span class="live-pulse-dot" aria-hidden="true"></span>
+          <span data-live-clock>{{ data.effective_time }}:00</span> ·
+          <span id="dashboard-sync-label">Live</span>
+        </span>
         <span class="region-pill">Goa, India · Synthetic Network</span>
       </p>
     </div>
@@ -279,7 +284,7 @@
           <option value="closed">Closed now (Queue only)</option>
         </select>
         <select id="map-time-preview" aria-label="Preview network time">
-          <option value="">Live time ({{ data.effective_time }})</option>
+          <option value="" data-live-option-prefix="Live time">Live time ({{ data.effective_time }})</option>
           <option value="11">Daytime (11:00)</option>
           <option value="23">Night (23:00 · 24h only)</option>
           <option value="02">Late night (02:00 · 24h only)</option>
@@ -418,6 +423,6 @@
 
 {% block scripts_extra %}
 <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/map.js', v='20261206c') }}" defer></script>
-<script src="{{ url_for('static', filename='js/dashboard.js', v='20261206c') }}" defer></script>
+<script src="{{ url_for('static', filename='js/map.js', v='20261207b') }}" defer></script>
+<script src="{{ url_for('static', filename='js/dashboard.js', v='20261207b') }}" defer></script>
 {% endblock %}

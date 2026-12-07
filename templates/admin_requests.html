@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+{% block title %}Requests &amp; Inbox{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Manager Onboarding &amp; Public Inbox</h1>
+    <p class="muted">
+      Review location manager applications, add newly submitted unlisted pharmacies, read public contact messages, and inspect outgoing email notifications.
+    </p>
+  </div>
+  <div class="header-actions">
+    <span class="region-pill">{{ pending_count }} Pending Request(s)</span>
+    <a class="btn btn-light btn-sm" href="{{ url_for('admin.users') }}">Manage users</a>
+    <a class="btn btn-light btn-sm" href="{{ url_for('admin.facilities') }}">Manage facilities</a>
+  </div>
+</header>
+
+<section class="panel" id="pending-requests">
+  <div class="panel-header-row">
+    <div>
+      <h2>Pending Manager Applications ({{ pending_requests|length }})</h2>
+      <p class="muted small">Confirming creates the manager account (and unlisted pharmacy if new) and sends login credentials via email.</p>
+    </div>
+    <div class="badge-row">
+      <a class="btn btn-sm {% if status_filter == 'all' %}btn-primary{% else %}btn-light{% endif %}" href="{{ url_for('admin.requests_inbox') }}">All</a>
+      <a class="btn btn-sm {% if status_filter == 'pending' %}btn-primary{% else %}btn-light{% endif %}" href="{{ url_for('admin.requests_inbox', status='pending') }}">Pending only</a>
+      <a class="btn btn-sm {% if status_filter == 'approved' %}btn-primary{% else %}btn-light{% endif %}" href="{{ url_for('admin.requests_inbox', status='approved') }}">Approved</a>
+      <a class="btn btn-sm {% if status_filter == 'rejected' %}btn-primary{% else %}btn-light{% endif %}" href="{{ url_for('admin.requests_inbox', status='rejected') }}">Rejected</a>
+    </div>
+  </div>
+
+  {% if pending_requests %}
+  <div class="requests-stack">
+    {% for r in pending_requests %}
+    <article class="facility-card request-review-card">
+      <div class="facility-card-top">
+        <div>
+          <strong>#{{ r.id }} · {{ r.applicant_name }}</strong>
+          <div class="muted small">
+            Email: {{ r.applicant_email }} · Phone: {{ r.applicant_phone }} · Submitted {{ r.created_at }}
+          </div>
+        </div>
+        {% if r.request_type == 'new_pharmacy' %}
+        <span class="badge badge-low">New Unlisted Pharmacy</span>
+        {% else %}
+        <span class="badge badge-info">Existing Location Manager</span>
+        {% endif %}
+      </div>
+
+      <div class="request-detail-grid">
+        <div>
+          <div class="detail-kicker">Requested Location</div>
+          {% if r.request_type == 'new_pharmacy' %}
+          <div><strong>{{ r.proposed_name }}</strong> ({{ r.proposed_facility_type }})</div>
+          <div class="muted small">{{ r.proposed_address }} · {{ r.proposed_town }}, {{ r.proposed_district }}</div>
+          <div class="muted small">
+            Hours:
+            {% if r.proposed_is_24_hours %}24 Hours{% else %}{{ "%02d:00"|format(r.proposed_open_hour) }}–{{ "%02d:00"|format(r.proposed_close_hour) }}{% endif %}
+            {% if r.proposed_phone %} · Store phone: {{ r.proposed_phone }}{% endif %}
+            {% if r.proposed_email %} · Store email: {{ r.proposed_email }}{% endif %}
+          </div>
+          {% else %}
+          <div><strong>{{ r.facility_name }}</strong></div>
+          {% endif %}
+        </div>
+        <div>
+          <div class="detail-kicker">Credentials &amp; Verification</div>
+          <div class="small">Desired username: <code>{{ r.desired_username }}</code></div>
+          <div class="small muted">License / Reg No: {{ r.license_number or 'Not provided' }}</div>
+          {% if r.notes %}<div class="small">Applicant notes: {{ r.notes }}</div>{% endif %}
+        </div>
+      </div>
+
+      <form method="post" action="{{ url_for('admin.approve_request', req_id=r.id) }}" class="admin-review-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="filter-grid">
+          <div>
+            <label for="approve-user-{{ r.id }}">Confirm username</label>
+            <input id="approve-user-{{ r.id }}" name="final_username" type="text" maxlength="50" value="{{ r.desired_username }}" required>
+          </div>
+          <div>
+            <label for="approve-pass-{{ r.id }}">Initial password <span class="muted small">(leave blank to auto-generate)</span></label>
+            <input id="approve-pass-{{ r.id }}" name="initial_password" type="text" maxlength="80" placeholder="Auto-generated if empty">
+          </div>
+          {% if r.request_type == 'new_pharmacy' %}
+          <div>
+            <label for="approve-code-{{ r.id }}">Pharmacy / Facility code <span class="muted small">(optional)</span></label>
+            <input id="approve-code-{{ r.id }}" name="pharmacy_code" type="text" maxlength="20" placeholder="e.g. PHM-NEW01">
+          </div>
+          {% endif %}
+          <div>
+            <label for="approve-notes-{{ r.id }}">Admin note (included in email)</label>
+            <input id="approve-notes-{{ r.id }}" name="admin_notes" type="text" maxlength="400" placeholder="Optional welcome or verification note">
+          </div>
+        </div>
+        <div class="contact-btn-row">
+          <button type="submit" class="btn btn-primary btn-sm">Confirm, Add Manager &amp; Email Login</button>
+          <button type="submit"
+                  class="btn btn-light btn-sm"
+                  formaction="{{ url_for('admin.reject_request', req_id=r.id) }}">Decline Request</button>
+        </div>
+      </form>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">No pending manager onboarding requests right now.</p>
+  {% endif %}
+</section>
+
+<section class="panel" id="reviewed-requests">
+  <h2>Processed Manager Applications ({{ reviewed_requests|length }})</h2>
+  {% if reviewed_requests %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Applicant</th>
+          <th>Location</th>
+          <th>Username</th>
+          <th>Status</th>
+          <th>Reviewed</th>
+          <th>Admin Note</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in reviewed_requests %}
+        <tr>
+          <td>{{ r.id }}</td>
+          <td>
+            <strong>{{ r.applicant_name }}</strong>
+            <div class="muted small">{{ r.applicant_email }}</div>
+          </td>
+          <td>
+            {% if r.created_facility_name %}
+              {{ r.created_facility_name }} ({{ r.created_facility_code }})
+            {% elif r.request_type == 'new_pharmacy' %}
+              {{ r.proposed_name }} ({{ r.proposed_town }})
+            {% else %}
+              {{ r.facility_name }}
+            {% endif %}
+          </td>
+          <td><code>{{ r.created_username or r.desired_username }}</code></td>
+          <td>
+            {% if r.status == 'approved' %}
+              <span class="badge badge-ok">Approved</span>
+            {% else %}
+              <span class="badge badge-neutral">Rejected</span>
+            {% endif %}
+          </td>
+          <td class="small muted">{{ r.reviewed_by_name or 'Admin' }} · {{ r.reviewed_at or '—' }}</td>
+          <td class="small">{{ r.admin_notes or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No processed applications match this filter.</p>
+  {% endif %}
+</section>
+
+<section class="panel" id="public-messages">
+  <h2>Public Contact-Admin Messages ({{ messages|length }})</h2>
+  {% if messages %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Sender</th>
+          <th>Subject &amp; Message</th>
+          <th>Email Dispatch</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in messages %}
+        <tr>
+          <td>
+            <strong>{{ m.sender_name }}</strong>
+            <div class="small muted">{{ m.sender_email }}</div>
+            {% if m.sender_phone %}<div class="small muted">{{ m.sender_phone }}</div>{% endif %}
+            <div class="small muted">{{ m.created_at }}</div>
+          </td>
+          <td>
+            <strong>{{ m.subject }}</strong>
+            <div class="small">{{ m.message }}</div>
+          </td>
+          <td class="small">
+            <div>To: {{ m.recipient_email }}</div>
+            <span class="badge badge-info">{{ m.email_status }}</span>
+          </td>
+          <td>
+            {% if m.is_resolved %}
+              <span class="badge badge-ok">Resolved</span>
+            {% else %}
+              <span class="badge badge-low">Open</span>
+            {% endif %}
+          </td>
+          <td>
+            <form method="post" action="{{ url_for('admin.toggle_message_resolved', msg_id=m.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-light btn-sm">
+                {% if m.is_resolved %}Reopen{% else %}Mark resolved{% endif %}
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No public contact messages received yet.</p>
+  {% endif %}
+</section>
+
+<section class="panel" id="email-outbox">
+  <h2>Outgoing Email Notification Log ({{ outbox|length }})</h2>
+  <p class="muted small">Records both real SMTP dispatches (when configured) and local preview notifications generated by contact forms and manager approvals.</p>
+  {% if outbox %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Recipient</th>
+          <th>Subject</th>
+          <th>Message Preview</th>
+          <th>Delivery</th>
+          <th>Sent At</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in outbox %}
+        <tr>
+          <td><strong>{{ o.recipient_email }}</strong></td>
+          <td>{{ o.subject }}</td>
+          <td class="small outbox-body">{{ o.body }}</td>
+          <td>
+            <span class="badge {% if o.delivery_status == 'sent' %}badge-ok{% elif o.delivery_status == 'failed' %}badge-critical{% else %}badge-info{% endif %}">
+              {{ o.delivery_status }}
+            </span>
+          </td>
+          <td class="small muted">{{ o.created_at }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No outgoing email notifications logged yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

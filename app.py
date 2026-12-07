@@ -4,12 +4,16 @@ Application entry point. Run locally with:  python app.py
 """
 
 import logging
+import os
 import sqlite3
 
 from flask import Flask, g, jsonify, render_template, request, session
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 import database.db as database
 from config import Config
+from database.init_db import init_database
+from database.seed import database_has_data, seed_database
 from models import preferences as preferences_model
 from models import user as user_model
 from models.user import ROLE_ADMIN, ROLE_FACILITY_MANAGER, ROLE_LABELS, ROLE_SUPPLY_COORDINATOR
@@ -31,10 +35,29 @@ def create_app(test_config=None):
                        "on restart. Copy .env.example to .env and set SECRET_KEY.")
 
     database.init_app(app)
+    if app.config.get("AUTO_INIT_DB", not app.config["TESTING"]):
+        _ensure_database_ready(app)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     register_blueprints(app)
     register_request_hooks(app)
     register_error_handlers(app)
     return app
+
+
+def _ensure_database_ready(app):
+    """Initialize schema and seed synthetic data once on cold start if DB is empty.
+
+    Never resets an existing populated database and never runs on per-request paths.
+    """
+    db_path = app.config["DATABASE"]
+    init_database(db_path)
+    conn = database.connect(db_path)
+    try:
+        if not database_has_data(conn):
+            seed_database(conn, os.environ.get("BHESAJ_DEMO_PASSWORD"))
+            logger.info("Initialized and seeded empty SQLite database at %s", db_path)
+    finally:
+        conn.close()
 
 
 def register_request_hooks(app):
@@ -121,5 +144,7 @@ def register_error_handlers(app):
 
 
 if __name__ == "__main__":
-    # Bound to localhost only; set FLASK_DEBUG=1 in .env for auto-reload while developing.
-    create_app().run(host="127.0.0.1", port=5000, debug=Config.DEBUG)
+    # Honors HOST and PORT env vars (Render supplies PORT); defaults to 0.0.0.0:5000 locally.
+    host = os.environ.get("HOST", "0.0.0.0")
+    port = int(os.environ.get("PORT", "5000"))
+    create_app().run(host=host, port=port, debug=Config.DEBUG)
